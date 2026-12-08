@@ -16,13 +16,22 @@ permissions:
 jobs:
   upload:
     if: github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
 
     steps:
       - name: Checkout released commit
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Install GNOME Extensions CLI
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y gnome-shell-extension-prefs gnome-shell-extensions jq unzip
+
+          command -v gnome-extensions
+          gnome-extensions upload --help 2>&1 | grep -q -- '--accept-tos'
 
       - name: Get release version
         id: version
@@ -68,10 +77,13 @@ jobs:
         run: |
           set -euo pipefail
 
-          command -v gnome-extensions
+          if [ -z "${GNOME_USERNAME:-}" ]; then
+            echo "ERROR: GNOME_USERNAME secret is not configured."
+            exit 1
+          fi
 
-          if ! gnome-extensions upload --help 2>&1 | grep -q -- '--accept-tos'; then
-            echo "ERROR: GNOME upload CLI is unavailable."
+          if [ -z "${GNOME_PASSWORD:-}" ]; then
+            echo "ERROR: GNOME_PASSWORD secret is not configured."
             exit 1
           fi
 
