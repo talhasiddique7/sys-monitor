@@ -5,6 +5,7 @@
     background-color: transparent;
     border: none;
     box-shadow: none;
+    -st-valign: center;
 }
 
 .sysmon-panel-metric {
@@ -13,9 +14,19 @@
     min-height: 20px;
 }
 
+.sysmon-panel-box.sysmon-compact {
+    padding: 0px;
+    spacing: 12px;
+}
+
+.sysmon-panel-box.sysmon-compact .sysmon-panel-metric {
+    padding: 0px;
+    spacing: 2px;
+}
+
 .sysmon-panel-icon {
-    icon-size: 14px;
-    min-width: 14px;
+    width: 14px;
+    height: 14px;
     -st-icon-style: symbolic;
 }
 
@@ -93,6 +104,8 @@
 }
 
 .sysmon-metric-icon-wrap {
+    width: 40px;
+    height: 40px;
     border-radius: 11px;
 }
 
@@ -159,6 +172,8 @@
 }
 
 .sysmon-net-icon-wrap {
+    width: 28px;
+    height: 28px;
     border-radius: 8px;
 }
 
@@ -187,6 +202,102 @@
     font-size: 12px;
     color: rgba(246,245,244,0.42);
     padding-top: 10px;
+}
+
+.sysmon-popup-menu.sysmon-compact {
+    spacing: 0px;
+    padding: 0px;
+    margin: 0px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-popup-header {
+    spacing: 4px;
+    padding: 0px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-card {
+    spacing: 8px;
+    padding: 0px;
+    margin: 0px;
+    min-height: 0;
+    border-radius: 0;
+    background-color: transparent;
+    border: none;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-icon-wrap {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-body {
+    spacing: 0;
+    padding-right: 4px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-title {
+    font-size: 12px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-detail {
+    font-size: 10px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-side {
+    spacing: 2px;
+    min-width: 74px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-stats {
+    spacing: 6px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-temp,
+.sysmon-popup-menu.sysmon-compact .sysmon-metric-pct {
+    font-size: 12px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-grid {
+    spacing: 8px;
+    padding: 0;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-card {
+    spacing: 2px;
+    padding: 0px;
+    min-height: 0;
+    border-radius: 0;
+    background-color: transparent;
+    border: none;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-icon-wrap {
+    width: 20px;
+    height: 20px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-icon {
+    width: 14px;
+    height: 14px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-label {
+    font-size: 11px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-value {
+    font-size: 18px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-net-unit {
+    font-size: 10px;
+    padding-top: 4px;
 }
 
 /* Panel + threshold colors */
