@@ -286,3 +286,35 @@ msgstr "Apariencia"
 #: prefs.js prefsLegacy.js
 msgid "Adjust how values are formatted and displayed in the panel and popup."
 msgstr "Ajusta el formato y la visualización de los valores en el panel y el desplegable."
+
+#: prefs.js prefsLegacy.js
+msgid "%s Settings"
+msgstr "Ajustes de %s"
+
+#: prefs.js prefsLegacy.js
+msgid "Choose where this resource is displayed."
+msgstr "Elige dónde se muestra este recurso."
+
+#: prefs.js prefsLegacy.js
+msgid "Panel indicator"
+msgstr "Indicador del panel"
+
+#: prefs.js prefsLegacy.js
+msgid "Popup details"
+msgstr "Detalles del desplegable"
+
+#: prefs.js prefsLegacy.js
+msgid "Show CPU usage in the panel."
+msgstr "Muestra el uso de CPU en el panel."
+
+#: prefs.js prefsLegacy.js
+msgid "Show CPU usage, temperature, and history in the popup."
+msgstr "Muestra el uso de CPU, la temperatura y el historial en el desplegable."
+
+#: prefs.js prefsLegacy.js
+msgid "Show GPU usage in the panel when supported."
+msgstr "Muestra el uso de GPU en el panel cuando sea compatible."
+
+#: prefs.js prefsLegacy.js
+msgid "Show GPU load and history in the popup when supported."
+msgstr "Muestra la carga y el historial de GPU en el desplegable cuando sea compatible."

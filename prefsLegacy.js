@@ -122,6 +122,19 @@ class Preferences {
         return frame;
     }
 
+    _buildResourcePage(title, toggles) {
+        const frame = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 10,
+            margin: 16,
+        });
+        this._addSection(frame, _('%s Settings').replace('%s', title),
+            _('Choose where this resource is displayed.'));
+        for (const [key, label, subtitle] of toggles)
+            this._addSwitch(frame, key, label, subtitle);
+        return frame;
+    }
+
     _buildPrefsWidget() {
         const notebook = new Gtk.Notebook({
             hexpand: true,
@@ -129,6 +142,14 @@ class Preferences {
             margin: 8,
         });
         notebook.append_page(this._buildGlobalPage(), new Gtk.Label({label: _('Global')}));
+        notebook.append_page(this._buildResourcePage(_('CPU'), [
+            ['show-cpu', _('Panel indicator'), _('Show CPU usage in the panel.')],
+            ['popup-show-cpu', _('Popup details'), _('Show CPU usage, temperature, and history in the popup.')],
+        ]), new Gtk.Label({label: _('CPU')}));
+        notebook.append_page(this._buildResourcePage(_('GPU'), [
+            ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
+            ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
+        ]), new Gtk.Label({label: _('GPU')}));
         notebook.show_all();
         return notebook;
     }

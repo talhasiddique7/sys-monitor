@@ -665,6 +665,7 @@ class Indicator extends PanelMenu.Button {
             'panel-show-values',
             'panel-text-labels',
             'show-cpu',
+            'show-gpu',
             'show-ram',
             'show-swap',
             'show-network',
@@ -696,6 +697,7 @@ class Indicator extends PanelMenu.Button {
         });
 
         this._cpuGroup = this._makePanelMetric('cpu', '0%', 'color-normal');
+        this._gpuGroup = this._makePanelMetric('gpu', '0%', 'color-normal');
         this._ramGroup = this._makePanelMetric('ram', '0%', 'color-normal');
         this._swapGroup = this._makePanelMetric('swap', '0%', 'color-normal');
         this._upGroup = this._makePanelMetric('upload', '0KB/s', 'color-up');
@@ -712,6 +714,7 @@ class Indicator extends PanelMenu.Button {
         };
 
         this._swapSep = sep();
+        this._gpuSep = sep();
         this._netSep = sep();
         this._cpuRamSep = sep();
         this._upDownSep = sep();
@@ -721,6 +724,8 @@ class Indicator extends PanelMenu.Button {
         this._panelBox.add_child(this._ramGroup.box);
         this._panelBox.add_child(this._swapSep);
         this._panelBox.add_child(this._swapGroup.box);
+        this._panelBox.add_child(this._gpuSep);
+        this._panelBox.add_child(this._gpuGroup.box);
         this._panelBox.add_child(this._netSep);
         this._panelBox.add_child(this._upGroup.box);
         this._panelBox.add_child(this._upDownSep);
@@ -909,6 +914,7 @@ class Indicator extends PanelMenu.Button {
 
         const labelText = {
             cpu: _('CPU'),
+            gpu: _('GPU'),
             ram: _('RAM'),
             swap: _('Swap'),
             upload: _('Upload'),
@@ -964,9 +970,14 @@ class Indicator extends PanelMenu.Button {
         const {cpu, cpuTemp, gpu, mem, net} = data;
 
         this._cpuGroup.value.set_text(`${cpu}%`);
+        this._gpuGroup.value.set_text(gpu === null ? '—' : `${gpu}%`);
         this._ramGroup.value.set_text(`${mem.ramPct}%`);
         this._swapGroup.value.set_text(`${mem.swapPct}%`);
         this._applyPanelThreshold(this._cpuGroup, cpu);
+        if (gpu !== null)
+            this._applyPanelThreshold(this._gpuGroup, gpu);
+        else
+            this._applyPanelStaticColor(this._gpuGroup, 'color-monochrome');
         this._applyPanelThreshold(this._ramGroup, mem.ramPct);
         this._applyPanelThreshold(this._swapGroup, mem.swapPct);
 
@@ -1068,6 +1079,7 @@ class Indicator extends PanelMenu.Button {
     _syncVisibility() {
         const compact = this._settings.get_boolean('compact-mode');
         const showCpu = this._settings.get_boolean('show-cpu');
+        const showGpu = this._settings.get_boolean('show-gpu');
         const showRam = this._settings.get_boolean('show-ram');
         const showSwap = this._settings.get_boolean('show-swap');
         const showNetwork = this._settings.get_boolean('show-network');
@@ -1082,12 +1094,13 @@ class Indicator extends PanelMenu.Button {
         const hasGpu = _gpuType !== 'none';
 
         this._cpuGroup.box.visible = showCpu;
+        this._gpuGroup.box.visible = showGpu;
         this._ramGroup.box.visible = showRam;
         this._swapGroup.box.visible = showSwap;
         this._upGroup.box.visible = showNetwork;
         this._downGroup.box.visible = showNetwork;
 
-        for (const group of [this._cpuGroup, this._ramGroup, this._swapGroup, this._upGroup, this._downGroup]) {
+        for (const group of [this._cpuGroup, this._gpuGroup, this._ramGroup, this._swapGroup, this._upGroup, this._downGroup]) {
             group.icon.visible = !textLabels;
             group.label.visible = textLabels;
         }
@@ -1101,7 +1114,8 @@ class Indicator extends PanelMenu.Button {
         const showPanelContent = showValues || textLabels;
         this._cpuRamSep.visible = !compact && showPanelContent && showCpu && showRam;
         this._swapSep.visible = !compact && showPanelContent && showSwap && (showCpu || showRam);
-        this._netSep.visible = !compact && showPanelContent && showNetwork && (showCpu || showRam || showSwap);
+        this._gpuSep.visible = !compact && showPanelContent && showGpu && (showCpu || showRam || showSwap);
+        this._netSep.visible = !compact && showPanelContent && showNetwork && (showCpu || showRam || showSwap || showGpu);
         this._upDownSep.visible = !compact && showPanelContent && showNetwork;
 
         this._cpuItem.item.visible = popupCpu;
@@ -1115,6 +1129,7 @@ class Indicator extends PanelMenu.Button {
 
         if (!this._lastData && this._settings.get_boolean('monochrome-mode')) {
             this._applyPanelStaticColor(this._cpuGroup, MONOCHROME_STATE.className);
+            this._applyPanelStaticColor(this._gpuGroup, MONOCHROME_STATE.className);
             this._applyPanelStaticColor(this._ramGroup, MONOCHROME_STATE.className);
             this._applyPanelStaticColor(this._swapGroup, MONOCHROME_STATE.className);
         }

@@ -38,6 +38,10 @@
       <default>true</default>
       <summary>Show CPU usage in the panel</summary>
     </key>
+    <key name="show-gpu" type="b">
+      <default>false</default>
+      <summary>Show GPU usage in the panel</summary>
+    </key>
     <key name="show-ram" type="b">
       <default>true</default>
       <summary>Show RAM usage in the panel</summary>

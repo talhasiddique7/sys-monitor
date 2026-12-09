@@ -21,6 +21,21 @@ function addStringRow(group, settings, key, title, subtitle, choices) {
     group.add(row);
 }
 
+function addResourcePage(window, settings, title, iconName, rows) {
+    const page = new Adw.PreferencesPage({title, icon_name: iconName});
+    const group = new Adw.PreferencesGroup({
+        title: _('%s Settings').replace('%s', title),
+        description: _('Choose where this resource is displayed.'),
+    });
+    for (const [key, rowTitle, subtitle] of rows) {
+        const row = new Adw.SwitchRow({title: rowTitle, subtitle});
+        settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+        group.add(row);
+    }
+    page.add(group);
+    window.add(page);
+}
+
 export default class SysMonPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
@@ -81,5 +96,14 @@ export default class SysMonPreferences extends ExtensionPreferences {
         appearanceGroup.add(compactRow);
         globalPage.add(appearanceGroup);
         window.add(globalPage);
+
+        addResourcePage(window, settings, _('CPU'), 'utilities-system-monitor-symbolic', [
+            ['show-cpu', _('Panel indicator'), _('Show CPU usage in the panel.')],
+            ['popup-show-cpu', _('Popup details'), _('Show CPU usage, temperature, and history in the popup.')],
+        ]);
+        addResourcePage(window, settings, _('GPU'), 'video-display-symbolic', [
+            ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
+            ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
+        ]);
     }
 }
