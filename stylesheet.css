@@ -206,8 +206,12 @@
 
 .sysmon-popup-menu.sysmon-compact {
     spacing: 0px;
-    padding: 0px;
+    padding: 4px 0 8px;
     margin: 0px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-popup-item {
+    padding: 4px 10px;
 }
 
 .sysmon-popup-menu.sysmon-compact .sysmon-popup-header {
