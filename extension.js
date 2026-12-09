@@ -663,6 +663,7 @@ class Indicator extends PanelMenu.Button {
             'monochrome-mode',
             'compact-mode',
             'panel-show-values',
+            'panel-text-labels',
             'show-cpu',
             'show-ram',
             'show-swap',
@@ -898,6 +899,20 @@ class Indicator extends PanelMenu.Button {
         const icon = makePanelIcon(this._ext, iconName, valueClass);
         box.add_child(icon);
 
+        const labelText = {
+            cpu: _('CPU'),
+            ram: _('RAM'),
+            swap: _('Swap'),
+            upload: _('Upload'),
+            download: _('Download'),
+        }[iconName];
+        const label = new St.Label({
+            text: labelText,
+            style_class: `sysmon-panel-label ${valueClass}`,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        box.add_child(label);
+
         const value = new St.Label({
             text: valueText,
             style_class: `sysmon-panel-value ${valueClass}`,
@@ -908,7 +923,7 @@ class Indicator extends PanelMenu.Button {
             value.set_width(valueWidth);
         box.add_child(value);
 
-        return {box, icon, value};
+        return {box, icon, label, value};
     }
 
     _makeNetCard(title, iconName, accentColor, tone) {
@@ -1029,6 +1044,7 @@ class Indicator extends PanelMenu.Button {
             ? MONOCHROME_STATE
             : getThresholdState(pct);
         group.icon.set_style_class_name(`sysmon-panel-icon ${state.className}`);
+        group.label.set_style_class_name(`sysmon-panel-label ${state.className}`);
         group.value.set_style_class_name(`sysmon-panel-value ${state.className}`);
     }
 
@@ -1037,6 +1053,7 @@ class Indicator extends PanelMenu.Button {
             ? MONOCHROME_STATE.className
             : colorClass;
         group.icon.set_style_class_name(`sysmon-panel-icon ${activeClass}`);
+        group.label.set_style_class_name(`sysmon-panel-label ${activeClass}`);
         group.value.set_style_class_name(`sysmon-panel-value ${activeClass}`);
     }
 
@@ -1047,6 +1064,7 @@ class Indicator extends PanelMenu.Button {
         const showSwap = this._settings.get_boolean('show-swap');
         const showNetwork = this._settings.get_boolean('show-network');
         const showValues = this._settings.get_boolean('panel-show-values');
+        const textLabels = this._settings.get_boolean('panel-text-labels');
 
         const popupCpu = this._settings.get_boolean('popup-show-cpu');
         const popupRam = this._settings.get_boolean('popup-show-ram');
@@ -1061,16 +1079,22 @@ class Indicator extends PanelMenu.Button {
         this._upGroup.box.visible = showNetwork;
         this._downGroup.box.visible = showNetwork;
 
+        for (const group of [this._cpuGroup, this._ramGroup, this._swapGroup, this._upGroup, this._downGroup]) {
+            group.icon.visible = !textLabels;
+            group.label.visible = textLabels;
+        }
+
         this._cpuGroup.value.visible = showValues;
         this._ramGroup.value.visible = showValues;
         this._swapGroup.value.visible = showValues;
         this._upGroup.value.visible = showValues;
         this._downGroup.value.visible = showValues;
 
-        this._cpuRamSep.visible = !compact && showValues && showCpu && showRam;
-        this._swapSep.visible = !compact && showValues && showSwap && (showCpu || showRam);
-        this._netSep.visible = !compact && showValues && showNetwork && (showCpu || showRam || showSwap);
-        this._upDownSep.visible = !compact && showValues && showNetwork;
+        const showPanelContent = showValues || textLabels;
+        this._cpuRamSep.visible = !compact && showPanelContent && showCpu && showRam;
+        this._swapSep.visible = !compact && showPanelContent && showSwap && (showCpu || showRam);
+        this._netSep.visible = !compact && showPanelContent && showNetwork && (showCpu || showRam || showSwap);
+        this._upDownSep.visible = !compact && showPanelContent && showNetwork;
 
         this._cpuItem.item.visible = popupCpu;
         this._ramItem.item.visible = popupRam;

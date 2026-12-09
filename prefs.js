@@ -58,6 +58,13 @@ export default class SysMonPreferences extends ExtensionPreferences {
         settings.bind('panel-show-values', valuesRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         panelGroup.add(valuesRow);
 
+        const textLabelsRow = new Adw.SwitchRow({
+            title: _('Use text labels'),
+            subtitle: _('Replace panel metric icons with text labels.'),
+        });
+        settings.bind('panel-text-labels', textLabelsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        panelGroup.add(textLabelsRow);
+
         const panelToggles = [
             ['show-cpu', _('CPU'), _('Display CPU usage in the panel.')],
             ['show-ram', _('RAM'), _('Display memory usage in the panel.')],

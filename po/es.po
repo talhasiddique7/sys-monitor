@@ -127,6 +127,14 @@ msgstr "Elige qué muestra el botón del panel. La flecha abre el desplegable."
 msgid "Show values"
 msgstr "Mostrar valores"
 
+#: prefs.js prefsLegacy.js
+msgid "Use text labels"
+msgstr "Usar etiquetas de texto"
+
+#: prefs.js
+msgid "Replace panel metric icons with text labels."
+msgstr "Sustituye los iconos de métricas del panel por etiquetas de texto."
+
 #: prefs.js
 msgid "Hide the numbers to keep only the icons in the panel."
 msgstr "Oculta los números para dejar solo los iconos en el panel."

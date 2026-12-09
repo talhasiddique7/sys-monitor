@@ -40,7 +40,7 @@ esac
 ZIP="$ROOT_DIR/dist/${UUID}-${VARIANT}.shell-extension.zip"
 EXT_DIR="$HOME/.local/share/gnome-shell/extensions/$UUID"
 
-for command in glib-compile-schemas unzip; do
+for command in glib-compile-schemas gnome-extensions gsettings; do
     if ! command -v "$command" >/dev/null 2>&1; then
         echo "ERROR: required command not found: $command" >&2
         exit 1
@@ -55,23 +55,52 @@ fi
 
 echo "==> Install variant: $VARIANT"
 gnome-extensions disable "$UUID" 2>/dev/null || true
-rm -rf "$EXT_DIR"
 rm -rf "$HOME/.local/share/gnome-shell/extension-updates/$UUID" 2>/dev/null || true
-mkdir -p "$EXT_DIR"
-unzip -q "$ZIP" -d "$EXT_DIR"
+if ! gnome-extensions install --force "$ZIP"; then
+    echo "ERROR: GNOME Shell could not install the ${VARIANT} extension bundle." >&2
+    exit 1
+fi
+
+if [[ ! -f "$EXT_DIR/metadata.json" ]]; then
+    echo "ERROR: extension bundle was installed, but metadata was not found at: $EXT_DIR" >&2
+    exit 1
+fi
+
 glib-compile-schemas "$EXT_DIR/schemas/"
 mkdir -p "$HOME/.local/share/glib-2.0/schemas"
 cp "$EXT_DIR/schemas/org.gnome.shell.extensions.sysmon.gschema.xml" "$HOME/.local/share/glib-2.0/schemas/"
 glib-compile-schemas "$HOME/.local/share/glib-2.0/schemas/"
 
-if ! gnome-extensions enable "$UUID"; then
-    echo "ERROR: ${VARIANT} files were installed, but the extension could not be enabled." >&2
-    echo "Run 'gnome-extensions enable ${UUID}' from an active GNOME session." >&2
-    exit 1
-fi
-sleep 2
+if gnome-extensions enable "$UUID" >/dev/null 2>&1; then
+    sleep 2
+    STATE="$(gnome-extensions info "$UUID" | awk -F': ' '/State:/ {print $2}')"
+else
+    if gnome-extensions info "$UUID" >/dev/null 2>&1; then
+        echo "ERROR: ${VARIANT} was installed, but the extension could not be enabled." >&2
+        echo "Run 'gnome-extensions enable ${UUID}' from an active GNOME session." >&2
+        exit 1
+    fi
 
-STATE="$(gnome-extensions info "$UUID" | awk -F': ' '/State:/ {print $2}')"
+    ENABLED_EXTENSIONS="$(gsettings get org.gnome.shell enabled-extensions)"
+    ENABLED_EXTENSIONS="${ENABLED_EXTENSIONS#@as }"
+    if [[ "$ENABLED_EXTENSIONS" != *"'$UUID'"* ]]; then
+        if [[ "$ENABLED_EXTENSIONS" == "[]" ]]; then
+            ENABLED_EXTENSIONS="['$UUID']"
+        elif [[ "$ENABLED_EXTENSIONS" == \[*\] ]]; then
+            ENABLED_EXTENSIONS="${ENABLED_EXTENSIONS%]}"
+            ENABLED_EXTENSIONS+=", '$UUID']"
+        else
+            echo "ERROR: could not read org.gnome.shell enabled-extensions." >&2
+            exit 1
+        fi
+        gsettings set org.gnome.shell enabled-extensions "$ENABLED_EXTENSIONS"
+    fi
+
+    STATE="pending GNOME Shell restart"
+    echo "GNOME Shell has not discovered the newly installed extension in this session."
+    echo "It is queued to enable; log out and back in to load it."
+fi
+
 VERSION="$(jq -r '.version' "$EXT_DIR/metadata.json")"
 SHELL="$(jq -r '."shell-version" | join(", ")' "$EXT_DIR/metadata.json")"
-echo "==> Done: v${VERSION} | GNOME ${SHELL} | state ${STATE}"
+echo "==> Installed: v${VERSION} | GNOME ${SHELL} | state ${STATE}"

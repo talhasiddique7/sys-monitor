@@ -87,6 +87,7 @@ class Preferences {
         this._addSection(frame, _('Panel'));
 
         this._addSwitch(frame, 'panel-show-values', _('Show values'));
+        this._addSwitch(frame, 'panel-text-labels', _('Use text labels'));
 
         const panelToggles = [
             ['show-cpu', _('CPU')],

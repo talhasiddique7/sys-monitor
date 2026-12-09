@@ -139,10 +139,11 @@ class node_gnome_shell,node_nvidia_cli toneIndigo
 
 ### Panel Display
 
-The extension adds compact, icon-based metrics to your GNOME panel, followed by a dropdown arrow:
+The extension adds compact metrics to your GNOME panel, followed by a dropdown arrow:
 - CPU, RAM, Swap percentages with dynamic color coding
 - Upload and download speeds
-- The numbers can be hidden to keep only the icons
+- Values can be hidden independently of the metric indicators
+- A single text-label toggle replaces all panel metric icons with labels
 - The arrow opens the popup, where the graphs live
 
 Panel metrics and popup graphs are configured independently, so the panel can stay compact while the popup shows every graph you care about.
@@ -193,7 +194,8 @@ Open **Extensions → System Monitor → Settings** to customize:
 | Refresh interval | Update frequency (1-10 seconds) | 2s |
 | Monochrome mode | Use one neutral color instead of status colors | Disabled |
 | Compact Mode | Remove panel separators and reduce popup spacing/card styling | Disabled |
-| Show values | Show numbers next to the panel icons | Enabled |
+| Show values | Show numbers next to panel indicators | Enabled |
+| Use text labels | Replace all panel metric icons with text labels | Disabled |
 | Panel: CPU | Display CPU usage in the panel | Enabled |
 | Panel: RAM | Display RAM usage in the panel | Enabled |
 | Panel: Swap | Display swap usage in the panel | Enabled |
@@ -237,7 +239,7 @@ Build both GNOME upload artifacts (including the GNOME 51 package) without insta
 make pack-dual
 ```
 
-Running `make` or `make install` detects the GNOME Shell major version and installs the matching variant. When a unit-test runner is configured, `make check` runs it automatically.
+Running `make` or `make install` detects the GNOME Shell major version and installs the matching bundle through `gnome-extensions`. It enables the extension immediately when the running Shell has discovered it; a newly installed extension may need a logout/login before it can load. When a unit-test runner is configured, `make check` runs it automatically.
 
 ## Technical Details
 

@@ -18,6 +18,10 @@
       <default>true</default>
       <summary>Show metric values in the panel</summary>
     </key>
+    <key name="panel-text-labels" type="b">
+      <default>false</default>
+      <summary>Use text labels instead of panel icons</summary>
+    </key>
     <key name="show-cpu" type="b">
       <default>true</default>
       <summary>Show CPU usage in the panel</summary>
