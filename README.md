@@ -195,7 +195,7 @@ Open **Extensions → System Monitor → Settings** to customize:
 |---------|-------------|---------|
 | Refresh interval | Update frequency (1-10 seconds) | 2s |
 | Panel position | Place the indicator on the left, center, or right panel box | Right |
-| Display mode | Show on the primary panel or on panels provided by Dash to Panel | Primary display |
+| Display mode | Show on the primary panel or all Dash to Panel panels (falls back to primary if unavailable) | Primary display |
 | Open preferences on right-click | Open the settings window from the panel indicator | Enabled |
 | Monochrome mode | Use one neutral color instead of status colors | Disabled |
 | Compact Mode | Remove panel separators and reduce popup spacing/card styling | Disabled |
@@ -208,11 +208,16 @@ Open **Extensions → System Monitor → Settings** to customize:
 | Panel: Disk | Display root filesystem usage in the panel | Disabled |
 | Panel: Network | Display upload and download speeds in the panel | Enabled |
 | Popup: CPU graph | Display the CPU graph and temperature in the popup | Enabled |
+| Popup: Thermal | Display CPU temperature separately when a sensor is available | Enabled |
 | Popup: RAM graph | Display the RAM graph in the popup | Enabled |
 | Popup: GPU graph | Display GPU load in the popup | Enabled |
 | Popup: Swap graph | Display the swap graph in the popup | Enabled |
 | Popup: Disk | Display root filesystem capacity and usage in the popup | Enabled |
 | Popup: Network graphs | Display upload and download graphs in the popup | Enabled |
+
+Preferences are organized into Global, CPU, GPU, RAM, Swap, Disk, Network, Thermal,
+and About pages. The About page shows the extension's metadata version and supported
+GNOME Shell releases, plus links to the repository, GNOME Extensions page, and maintainer.
 
 ## Translations
 

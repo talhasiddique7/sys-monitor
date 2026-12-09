@@ -350,3 +350,79 @@ msgstr "Abrir preferencias"
 #: extension.js extensionLegacy.js
 msgid "Resources"
 msgstr "Recursos"
+
+#: prefs.js prefsLegacy.js
+msgid "About"
+msgstr "Acerca de"
+
+#: prefs.js
+msgid "Extension details"
+msgstr "Detalles de la extensión"
+
+#: prefs.js prefsLegacy.js
+msgid "Version"
+msgstr "Versión"
+
+#: prefs.js
+msgid "Description"
+msgstr "Descripción"
+
+#: prefs.js prefsLegacy.js
+msgid "Supported GNOME Shell versions"
+msgstr "Versiones compatibles de GNOME Shell"
+
+#: prefs.js prefsLegacy.js
+msgid "License"
+msgstr "Licencia"
+
+#: prefs.js prefsLegacy.js
+msgid "Project links"
+msgstr "Enlaces del proyecto"
+
+#: prefs.js prefsLegacy.js
+msgid "Open"
+msgstr "Abrir"
+
+#: prefs.js prefsLegacy.js
+msgid "GitHub repository"
+msgstr "Repositorio de GitHub"
+
+#: prefs.js prefsLegacy.js
+msgid "GNOME Extensions page"
+msgstr "Página de GNOME Extensions"
+
+#: prefs.js prefsLegacy.js
+msgid "Maintainer"
+msgstr "Responsable"
+
+#: prefs.js prefsLegacy.js
+msgid "Show memory usage in the panel."
+msgstr "Muestra el uso de memoria en el panel."
+
+#: prefs.js prefsLegacy.js
+msgid "Show memory usage and history in the popup."
+msgstr "Muestra el uso y el historial de memoria en el desplegable."
+
+#: prefs.js prefsLegacy.js
+msgid "Show swap usage in the panel."
+msgstr "Muestra el uso de swap en el panel."
+
+#: prefs.js prefsLegacy.js
+msgid "Show swap usage and history in the popup."
+msgstr "Muestra el uso y el historial de swap en el desplegable."
+
+#: prefs.js prefsLegacy.js
+msgid "Show upload and download speeds in the panel."
+msgstr "Muestra las velocidades de subida y bajada en el panel."
+
+#: prefs.js prefsLegacy.js
+msgid "Show upload and download history in the popup."
+msgstr "Muestra el historial de subida y bajada en el desplegable."
+
+#: prefs.js prefsLegacy.js
+msgid "Thermal"
+msgstr "Temperatura"
+
+#: prefs.js prefsLegacy.js
+msgid "Show CPU temperature in the popup when a sensor is available."
+msgstr "Muestra la temperatura de la CPU en el desplegable si hay un sensor disponible."

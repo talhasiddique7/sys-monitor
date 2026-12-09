@@ -705,6 +705,7 @@ class Indicator extends PanelMenu.Button {
             'show-disk',
             'show-network',
             'popup-show-cpu',
+            'popup-show-thermal',
             'popup-show-ram',
             'popup-show-gpu',
             'popup-show-swap',
@@ -1118,7 +1119,8 @@ class Indicator extends PanelMenu.Button {
         if (!this._cpuItem.tempLbl)
             return;
 
-        if (cpuTemp === null || cpuTemp === undefined) {
+        if (!this._settings.get_boolean('popup-show-thermal') ||
+            cpuTemp === null || cpuTemp === undefined) {
             this._cpuItem.tempLbl.visible = false;
             return;
         }

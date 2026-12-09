@@ -62,6 +62,10 @@
       <default>true</default>
       <summary>Show the CPU graph in the popup</summary>
     </key>
+    <key name="popup-show-thermal" type="b">
+      <default>true</default>
+      <summary>Show CPU temperature in the popup</summary>
+    </key>
     <key name="popup-show-ram" type="b">
       <default>true</default>
       <summary>Show the RAM graph in the popup</summary>

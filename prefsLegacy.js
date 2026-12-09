@@ -135,6 +135,52 @@ class Preferences {
         return frame;
     }
 
+    _addAboutInfo(frame, title, value) {
+        const row = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 2,
+        });
+        row.pack_start(new Gtk.Label({label: title, halign: Gtk.Align.START}), false, false, 0);
+        row.pack_start(new Gtk.Label({
+            label: value,
+            halign: Gtk.Align.START,
+            selectable: true,
+            wrap: true,
+        }), false, false, 0);
+        frame.pack_start(row, false, false, 0);
+    }
+
+    _addAboutLink(frame, title, url) {
+        const row = new Gtk.Box({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            spacing: 12,
+        });
+        row.pack_start(new Gtk.Label({label: title, halign: Gtk.Align.START, hexpand: true}), true, true, 0);
+        row.pack_end(new Gtk.LinkButton({uri: url, label: _('Open')}), false, false, 0);
+        frame.pack_start(row, false, false, 0);
+    }
+
+    _buildAboutPage() {
+        const metadata = ExtensionUtils.getCurrentExtension().metadata;
+        const frame = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 12,
+            margin: 16,
+        });
+        this._addSection(frame, _('System Monitor'), metadata.description);
+        this._addAboutInfo(frame, _('Version'), `v${metadata.version}`);
+        this._addAboutInfo(frame, _('Supported GNOME Shell versions'),
+            metadata['shell-version'].join(', '));
+        this._addAboutInfo(frame, _('License'), 'MIT');
+
+        this._addSection(frame, _('Project links'));
+        this._addAboutLink(frame, _('GitHub repository'),
+            'https://github.com/talhasiddique7/sys-monitor');
+        this._addAboutLink(frame, _('GNOME Extensions page'), metadata.url);
+        this._addAboutLink(frame, _('Maintainer'), 'https://github.com/talhasiddique7');
+        return frame;
+    }
+
     _buildPrefsWidget() {
         const notebook = new Gtk.Notebook({
             hexpand: true,
@@ -150,10 +196,26 @@ class Preferences {
             ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
             ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
         ]), new Gtk.Label({label: _('GPU')}));
+        notebook.append_page(this._buildResourcePage(_('RAM'), [
+            ['show-ram', _('Panel indicator'), _('Show memory usage in the panel.')],
+            ['popup-show-ram', _('Popup details'), _('Show memory usage and history in the popup.')],
+        ]), new Gtk.Label({label: _('RAM')}));
+        notebook.append_page(this._buildResourcePage(_('Swap'), [
+            ['show-swap', _('Panel indicator'), _('Show swap usage in the panel.')],
+            ['popup-show-swap', _('Popup details'), _('Show swap usage and history in the popup.')],
+        ]), new Gtk.Label({label: _('Swap')}));
+        notebook.append_page(this._buildResourcePage(_('Network'), [
+            ['show-network', _('Panel indicator'), _('Show upload and download speeds in the panel.')],
+            ['popup-show-network', _('Popup details'), _('Show upload and download history in the popup.')],
+        ]), new Gtk.Label({label: _('Network')}));
+        notebook.append_page(this._buildResourcePage(_('Thermal'), [
+            ['popup-show-thermal', _('Popup details'), _('Show CPU temperature in the popup when a sensor is available.')],
+        ]), new Gtk.Label({label: _('Thermal')}));
         notebook.append_page(this._buildResourcePage(_('Disk'), [
             ['show-disk', _('Panel indicator'), _('Show root filesystem usage in the panel.')],
             ['popup-show-disk', _('Popup details'), _('Show disk capacity and usage in the popup.')],
         ]), new Gtk.Label({label: _('Disk')}));
+        notebook.append_page(this._buildAboutPage(), new Gtk.Label({label: _('About')}));
         notebook.show_all();
         return notebook;
     }

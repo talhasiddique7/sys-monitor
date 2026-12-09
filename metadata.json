@@ -1,6 +1,6 @@
 {
   "name": "System Monitor",
-  "description": "CPU, GPU, RAM, Swap, Network speed in your panel",
+  "description": "CPU, GPU, RAM, Swap, Disk and Network metrics in your panel",
   "uuid": "sysmonitor@talhasiddique7",
   "settings-schema": "org.gnome.shell.extensions.sysmon",
   "gettext-domain": "sysmonitor@talhasiddique7",

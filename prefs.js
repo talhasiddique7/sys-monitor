@@ -36,6 +36,16 @@ function addResourcePage(window, settings, title, iconName, rows) {
     window.add(page);
 }
 
+function addInfoRow(group, title, subtitle) {
+    group.add(new Adw.ActionRow({title, subtitle}));
+}
+
+function addLinkRow(group, title, url) {
+    const row = new Adw.ActionRow({title, subtitle: url});
+    row.add_suffix(new Gtk.LinkButton({uri: url, label: _('Open')}));
+    group.add(row);
+}
+
 export default class SysMonPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
@@ -105,9 +115,44 @@ export default class SysMonPreferences extends ExtensionPreferences {
             ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
             ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
         ]);
+        addResourcePage(window, settings, _('RAM'), 'memory-symbolic', [
+            ['show-ram', _('Panel indicator'), _('Show memory usage in the panel.')],
+            ['popup-show-ram', _('Popup details'), _('Show memory usage and history in the popup.')],
+        ]);
+        addResourcePage(window, settings, _('Swap'), 'media-swap-symbolic', [
+            ['show-swap', _('Panel indicator'), _('Show swap usage in the panel.')],
+            ['popup-show-swap', _('Popup details'), _('Show swap usage and history in the popup.')],
+        ]);
+        addResourcePage(window, settings, _('Network'), 'network-wired-symbolic', [
+            ['show-network', _('Panel indicator'), _('Show upload and download speeds in the panel.')],
+            ['popup-show-network', _('Popup details'), _('Show upload and download history in the popup.')],
+        ]);
+        addResourcePage(window, settings, _('Thermal'), 'utilities-system-monitor-symbolic', [
+            ['popup-show-thermal', _('Popup details'), _('Show CPU temperature in the popup when a sensor is available.')],
+        ]);
         addResourcePage(window, settings, _('Disk'), 'drive-harddisk-symbolic', [
             ['show-disk', _('Panel indicator'), _('Show root filesystem usage in the panel.')],
             ['popup-show-disk', _('Popup details'), _('Show disk capacity and usage in the popup.')],
         ]);
+
+        const metadata = this.metadata;
+        const aboutPage = new Adw.PreferencesPage({
+            title: _('About'),
+            icon_name: 'help-about-symbolic',
+        });
+        const detailsGroup = new Adw.PreferencesGroup({title: _('Extension details')});
+        addInfoRow(detailsGroup, _('Version'), `v${metadata.version}`);
+        addInfoRow(detailsGroup, _('Description'), metadata.description);
+        addInfoRow(detailsGroup, _('Supported GNOME Shell versions'),
+            metadata['shell-version'].join(', '));
+        addInfoRow(detailsGroup, _('License'), 'MIT');
+        aboutPage.add(detailsGroup);
+
+        const linksGroup = new Adw.PreferencesGroup({title: _('Project links')});
+        addLinkRow(linksGroup, _('GitHub repository'), 'https://github.com/talhasiddique7/sys-monitor');
+        addLinkRow(linksGroup, _('GNOME Extensions page'), metadata.url);
+        addLinkRow(linksGroup, _('Maintainer'), 'https://github.com/talhasiddique7');
+        aboutPage.add(linksGroup);
+        window.add(aboutPage);
     }
 }
