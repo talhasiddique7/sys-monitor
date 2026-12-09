@@ -338,3 +338,15 @@ msgstr "Muestra el uso del sistema de archivos raíz en el panel."
 #: prefs.js prefsLegacy.js
 msgid "Show disk capacity and usage in the popup."
 msgstr "Muestra la capacidad y el uso del disco en el desplegable."
+
+#: extension.js extensionLegacy.js
+msgid "Live resource usage"
+msgstr "Uso de recursos en tiempo real"
+
+#: extension.js extensionLegacy.js
+msgid "Open Preferences"
+msgstr "Abrir preferencias"
+
+#: extension.js extensionLegacy.js
+msgid "Resources"
+msgstr "Recursos"

@@ -14,6 +14,8 @@
 }
 
 .sysmon-header-icon,
+.sysmon-popup-section,
+.sysmon-popup-subtitle,
 .sysmon-metric-detail,
 .sysmon-net-label {
     color: rgba(128,128,128,0.9);
@@ -25,6 +27,15 @@
 
 .sysmon-header-btn:hover {
     background-color: rgba(128,128,128,0.18);
+}
+
+.sysmon-popup-header {
+    background-color: rgba(128,128,128,0.08);
+    border: 1px solid rgba(128,128,128,0.16);
+}
+
+.sysmon-popup-section {
+    color: rgba(80,80,80,0.75);
 }
 
 .sysmon-metric-card,

@@ -718,11 +718,14 @@ function makeWaveChart(color, height = 52) {
     _buildPopup() {
          const titleItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
          const header = new St.BoxLayout({ style_class: 'sysmon-popup-header', x_expand: true });
-         header.add_child(new St.Label({ text: _('System Monitor'), style_class: 'sysmon-popup-title', x_expand: true, y_align: Clutter.ActorAlign.CENTER }));
-         header.add_child(new St.Icon({ icon_name: 'utilities-system-monitor-symbolic', style_class: 'sysmon-header-icon' }));
+        const heading = new St.BoxLayout({ vertical: true, style_class: 'sysmon-popup-heading', x_expand: true });
+        heading.add_child(new St.Label({ text: _('System Monitor'), style_class: 'sysmon-popup-title' }));
+        heading.add_child(new St.Label({ text: _('Live resource usage'), style_class: 'sysmon-popup-subtitle' }));
+        header.add_child(heading);
          const prefsBtn = new St.Button({
              style_class: 'sysmon-header-btn',
-             child: new St.Icon({ icon_name: 'open-menu-symbolic', style_class: 'sysmon-header-icon' }),
+            accessible_name: _('Open Preferences'),
+            child: new St.Icon({ icon_name: 'preferences-system-symbolic', style_class: 'sysmon-header-icon' }),
              y_align: Clutter.ActorAlign.CENTER,
          });
          prefsBtn.connect('clicked', () => this._ext.openPreferences?.());
@@ -730,6 +733,7 @@ function makeWaveChart(color, height = 52) {
          titleItem.add_child(header);
          this.menu.addMenuItem(titleItem);
 
+         this._addPopupSection(_('Resources'));
          this._cpuItem = this._makeMetricCard('cpu', 'CPU', _('Processor load'), true);
          this.menu.addMenuItem(this._cpuItem.item);
 
@@ -745,6 +749,7 @@ function makeWaveChart(color, height = 52) {
          this._diskItem = this._makeMetricCard('disk', _('Disk'), _('Filesystem usage'));
          this.menu.addMenuItem(this._diskItem.item);
 
+         this._addPopupSection(_('Network'));
          const netItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
          const netGrid = new St.BoxLayout({ style_class: 'sysmon-net-grid', x_expand: true });
 
@@ -756,6 +761,18 @@ function makeWaveChart(color, height = 52) {
          netItem.add_child(netGrid);
          this.menu.addMenuItem(netItem);
          this._netItem = netItem;
+     }
+
+     _addPopupSection(title) {
+         const item = new PopupMenu.PopupBaseMenuItem({
+             reactive: false,
+             style_class: 'sysmon-popup-section-item',
+         });
+         item.add_child(new St.Label({
+             text: title,
+             style_class: 'sysmon-popup-section',
+         }));
+         this.menu.addMenuItem(item);
      }
 
      _makeMetricCard(metricId, title, detail, withTemp = false) {

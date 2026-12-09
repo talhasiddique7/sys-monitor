@@ -57,7 +57,7 @@
 }
 
 .sysmon-popup-menu {
-    padding: 6px 0 12px;
+    padding: 8px 0 12px;
 }
 
 .sysmon-popup-item {
@@ -66,31 +66,56 @@
 }
 
 .sysmon-popup-header {
-    spacing: 10px;
-    padding: 14px 16px 8px;
+    spacing: 12px;
+    padding: 12px 14px;
+    margin: 0 10px 8px;
+    border-radius: 14px;
+    background-color: rgba(255,255,255,0.055);
+    border: 1px solid rgba(255,255,255,0.08);
+}
+
+.sysmon-popup-heading {
+    spacing: 2px;
 }
 
 .sysmon-popup-title {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     color: rgba(246,245,244,0.96);
 }
 
+.sysmon-popup-subtitle {
+    font-size: 11px;
+    color: rgba(246,245,244,0.5);
+}
+
+.sysmon-popup-section-item {
+    padding: 0;
+    min-height: 0;
+}
+
+.sysmon-popup-section {
+    padding: 4px 14px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: rgba(246,245,244,0.5);
+}
+
 .sysmon-header-icon {
-    icon-size: 14px;
+    icon-size: 16px;
     color: rgba(246,245,244,0.55);
 }
 
 .sysmon-header-btn {
-    padding: 4px;
-    border-radius: 6px;
+    padding: 8px;
+    border-radius: 9px;
     border: none;
     background-color: transparent;
     box-shadow: none;
 }
 
 .sysmon-header-btn:hover {
-    background-color: rgba(255,255,255,0.06);
+    background-color: rgba(255,255,255,0.1);
 }
 
 .sysmon-metric-card {
@@ -212,7 +237,12 @@
 
 .sysmon-popup-menu.sysmon-compact .sysmon-popup-header {
     spacing: 4px;
-    padding: 0px;
+    padding: 8px 10px;
+    margin: 0 8px 4px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-popup-section {
+    padding: 2px 10px 4px;
 }
 
 .sysmon-popup-menu.sysmon-compact .sysmon-metric-card {
