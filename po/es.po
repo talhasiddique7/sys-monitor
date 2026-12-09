@@ -318,3 +318,23 @@ msgstr "Muestra el uso de GPU en el panel cuando sea compatible."
 #: prefs.js prefsLegacy.js
 msgid "Show GPU load and history in the popup when supported."
 msgstr "Muestra la carga y el historial de GPU en el desplegable cuando sea compatible."
+
+#: extension.js extensionLegacy.js prefs.js prefsLegacy.js
+msgid "Disk"
+msgstr "Disco"
+
+#: extension.js extensionLegacy.js
+msgid "Filesystem usage"
+msgstr "Uso del sistema de archivos"
+
+#: extension.js extensionLegacy.js
+msgid "Disk monitoring unavailable"
+msgstr "Monitorización del disco no disponible"
+
+#: prefs.js prefsLegacy.js
+msgid "Show root filesystem usage in the panel."
+msgstr "Muestra el uso del sistema de archivos raíz en el panel."
+
+#: prefs.js prefsLegacy.js
+msgid "Show disk capacity and usage in the popup."
+msgstr "Muestra la capacidad y el uso del disco en el desplegable."

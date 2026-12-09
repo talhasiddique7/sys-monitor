@@ -16,6 +16,7 @@ function _f(template, ...args) {
 }
 
 Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish');
+Gio._promisify(Gio.File.prototype, 'query_filesystem_info_async', 'query_filesystem_info_finish');
 Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async', 'communicate_utf8_finish');
 
 // ── Helpers: read /proc files (async) ─────────────────────────────────────
@@ -65,6 +66,37 @@ async function getMemInfo() {
         swapUsedMB: Math.round(swapUsed / 1024),
         swapTotalMB: Math.round(swapTotal / 1024),
     };
+}
+
+let _diskError = null;
+async function getDiskInfo() {
+    try {
+        const info = await Gio.File.new_for_path('/').query_filesystem_info_async(
+            'filesystem::size,filesystem::free',
+            GLib.PRIORITY_DEFAULT,
+            null
+        );
+        const totalBytes = Number(info.get_attribute_uint64('filesystem::size'));
+        const freeBytes = Number(info.get_attribute_uint64('filesystem::free'));
+        if (!Number.isFinite(totalBytes) || totalBytes <= 0 || !Number.isFinite(freeBytes))
+            throw new Error('filesystem capacity is unavailable');
+
+        _diskError = null;
+        const usedBytes = Math.max(0, totalBytes - freeBytes);
+        const bytesPerGiB = 1024 ** 3;
+        return {
+            diskPct: Math.round(usedBytes / totalBytes * 100),
+            diskUsedGiB: usedBytes / bytesPerGiB,
+            diskTotalGiB: totalBytes / bytesPerGiB,
+        };
+    } catch (error) {
+        const message = String(error);
+        if (_diskError !== message) {
+            global.logError(error, 'SysMon disk monitoring failed');
+            _diskError = message;
+        }
+        return null;
+    }
 }
 
 let _prevNet = null;
@@ -414,6 +446,7 @@ const METRIC_THEMES = {
     ram: { color: '#a78bfa', icon: 'ram', tone: 'ram' },
     swap: { color: '#facc15', icon: 'swap', tone: 'swap' },
     gpu: { color: '#c084fc', icon: 'gpu', tone: 'gpu' },
+    disk: { color: '#2dd4bf', icon: 'disk', tone: 'disk' },
 };
 
 const THEME_ICON_FALLBACK = {
@@ -421,6 +454,7 @@ const THEME_ICON_FALLBACK = {
     ram: 'memory-symbolic',
     swap: 'media-swap-symbolic',
     gpu: 'video-display-symbolic',
+    disk: 'drive-harddisk-symbolic',
     upload: 'go-up-symbolic',
     download: 'go-down-symbolic',
 };
@@ -574,11 +608,13 @@ function makeWaveChart(color, height = 52) {
              'show-gpu',
              'show-ram',
              'show-swap',
+             'show-disk',
              'show-network',
              'popup-show-cpu',
              'popup-show-ram',
              'popup-show-gpu',
              'popup-show-swap',
+             'popup-show-disk',
              'popup-show-network',
          ].map(key => this._settings.connect(`changed::${key}`, () => {
              if (key === 'compact-mode')
@@ -606,6 +642,7 @@ function makeWaveChart(color, height = 52) {
         this._gpuGroup = this._makePanelMetric('gpu', '0%', 'color-normal', 34);
         this._ramGroup = this._makePanelMetric('ram', '0%', 'color-normal', 34);
         this._swapGroup = this._makePanelMetric('swap', '0%', 'color-normal', 34);
+        this._diskGroup = this._makePanelMetric('disk', '0%', 'color-normal', 34);
         this._upGroup = this._makePanelMetric('upload', '0KB/s', 'color-up');
         this._downGroup = this._makePanelMetric('download', '0KB/s', 'color-down');
 
@@ -620,6 +657,7 @@ function makeWaveChart(color, height = 52) {
          };
          this._swapSep = sep();
          this._gpuSep = sep();
+         this._diskSep = sep();
          this._netSep = sep();
          this._cpuRamSep = sep();
          this._upDownSep = sep();
@@ -631,6 +669,8 @@ function makeWaveChart(color, height = 52) {
          this._panelBox.add_child(this._swapGroup.box);
          this._panelBox.add_child(this._gpuSep);
          this._panelBox.add_child(this._gpuGroup.box);
+         this._panelBox.add_child(this._diskSep);
+         this._panelBox.add_child(this._diskGroup.box);
          this._panelBox.add_child(this._netSep);
          this._panelBox.add_child(this._upGroup.box);
          this._panelBox.add_child(this._upDownSep);
@@ -665,7 +705,7 @@ function makeWaveChart(color, height = 52) {
             card.wave.queue_repaint();
         }
 
-        for (const card of [this._cpuItem, this._gpuItem, this._ramItem, this._swapItem]) {
+        for (const card of [this._cpuItem, this._gpuItem, this._ramItem, this._swapItem, this._diskItem]) {
             const width = compact ? 72 : 108;
             const height = compact ? 20 : 30;
             card.sparkline._chartWidth = width;
@@ -701,6 +741,9 @@ function makeWaveChart(color, height = 52) {
 
          this._swapItem = this._makeMetricCard('swap', 'Swap', _('Swap in use'));
          this.menu.addMenuItem(this._swapItem.item);
+
+         this._diskItem = this._makeMetricCard('disk', _('Disk'), _('Filesystem usage'));
+         this.menu.addMenuItem(this._diskItem.item);
 
          const netItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
          const netGrid = new St.BoxLayout({ style_class: 'sysmon-net-grid', x_expand: true });
@@ -760,6 +803,7 @@ function makeWaveChart(color, height = 52) {
             gpu: _('GPU'),
             ram: _('RAM'),
             swap: _('Swap'),
+            disk: _('Disk'),
             upload: _('Upload'),
             download: _('Download'),
         }[iconName];
@@ -804,12 +848,13 @@ function makeWaveChart(color, height = 52) {
 
      update(data) {
          this._lastData = data;
-         const { cpu, cpuTemp, gpu, mem, net } = data;
+         const { cpu, cpuTemp, gpu, mem, net, disk } = data;
 
         this._cpuGroup.value.set_text(`${cpu}%`);
         this._gpuGroup.value.set_text(gpu === null ? '—' : `${gpu}%`);
         this._ramGroup.value.set_text(`${mem.ramPct}%`);
         this._swapGroup.value.set_text(`${mem.swapPct}%`);
+        this._diskGroup.value.set_text(disk ? `${disk.diskPct}%` : '—');
         this._applyPanelThreshold(this._cpuGroup, cpu);
         if (gpu !== null)
             this._applyPanelThreshold(this._gpuGroup, gpu);
@@ -817,6 +862,10 @@ function makeWaveChart(color, height = 52) {
             this._applyPanelStaticColor(this._gpuGroup, 'color-monochrome');
         this._applyPanelThreshold(this._ramGroup, mem.ramPct);
         this._applyPanelThreshold(this._swapGroup, mem.swapPct);
+        if (disk)
+            this._applyPanelThreshold(this._diskGroup, disk.diskPct);
+        else
+            this._applyPanelStaticColor(this._diskGroup, 'color-monochrome');
 
          if (net) {
             this._upGroup.value.set_text(_formatSpeed(net.upKB));
@@ -832,6 +881,15 @@ function makeWaveChart(color, height = 52) {
          this._swapItem.detailLbl.set_text(mem.swapTotalMB > 0
              ? `${_formatMemory(mem.swapUsedMB)} / ${_formatMemory(mem.swapTotalMB)}`
              : _('No swap configured'));
+         if (disk) {
+             this._refreshMetricCard(this._diskItem, disk.diskPct);
+             this._diskItem.detailLbl.set_text(
+                 `${_formatDiskSpace(disk.diskUsedGiB)} / ${_formatDiskSpace(disk.diskTotalGiB)}`
+             );
+         } else {
+             this._diskItem.pctLbl.set_text('—');
+             this._diskItem.detailLbl.set_text(_('Disk monitoring unavailable'));
+         }
 
          if (gpu !== null) {
              this._refreshMetricCard(this._gpuItem, gpu);
@@ -918,6 +976,7 @@ function makeWaveChart(color, height = 52) {
          const showGpu = this._settings.get_boolean('show-gpu');
          const showRam = this._settings.get_boolean('show-ram');
          const showSwap = this._settings.get_boolean('show-swap');
+         const showDisk = this._settings.get_boolean('show-disk');
          const showNetwork = this._settings.get_boolean('show-network');
          const showValues = this._settings.get_boolean('panel-show-values');
          const textLabels = this._settings.get_boolean('panel-text-labels');
@@ -925,6 +984,7 @@ function makeWaveChart(color, height = 52) {
          const popupCpu = this._settings.get_boolean('popup-show-cpu');
          const popupRam = this._settings.get_boolean('popup-show-ram');
          const popupSwap = this._settings.get_boolean('popup-show-swap');
+         const popupDisk = this._settings.get_boolean('popup-show-disk');
          const popupNetwork = this._settings.get_boolean('popup-show-network');
          const popupGpu = this._settings.get_boolean('popup-show-gpu');
          const hasGpu = _gpuType !== 'none';
@@ -933,17 +993,20 @@ function makeWaveChart(color, height = 52) {
          this._gpuGroup.box.visible = showGpu;
          this._ramGroup.box.visible = showRam;
          this._swapGroup.box.visible = showSwap;
+         this._diskGroup.box.visible = showDisk;
          this._upGroup.box.visible = showNetwork;
          this._downGroup.box.visible = showNetwork;
 
-         for (const group of [this._cpuGroup, this._gpuGroup, this._ramGroup, this._swapGroup, this._upGroup, this._downGroup]) {
+         for (const group of [this._cpuGroup, this._gpuGroup, this._ramGroup, this._swapGroup, this._diskGroup, this._upGroup, this._downGroup]) {
              group.icon.visible = !textLabels;
              group.label.visible = textLabels;
          }
 
          this._cpuGroup.value.visible = showValues;
+         this._gpuGroup.value.visible = showValues;
          this._ramGroup.value.visible = showValues;
          this._swapGroup.value.visible = showValues;
+         this._diskGroup.value.visible = showValues;
          this._upGroup.value.visible = showValues;
          this._downGroup.value.visible = showValues;
 
@@ -951,12 +1014,14 @@ function makeWaveChart(color, height = 52) {
          this._cpuRamSep.visible = !compact && showPanelContent && showCpu && showRam;
          this._swapSep.visible = !compact && showPanelContent && showSwap && (showCpu || showRam);
          this._gpuSep.visible = !compact && showPanelContent && showGpu && (showCpu || showRam || showSwap);
-         this._netSep.visible = !compact && showPanelContent && showNetwork && (showCpu || showRam || showSwap || showGpu);
+         this._diskSep.visible = !compact && showPanelContent && showDisk && (showCpu || showRam || showSwap || showGpu);
+         this._netSep.visible = !compact && showPanelContent && showNetwork && (showCpu || showRam || showSwap || showGpu || showDisk);
          this._upDownSep.visible = !compact && showPanelContent && showNetwork;
 
          this._cpuItem.item.visible = popupCpu;
          this._ramItem.item.visible = popupRam;
          this._swapItem.item.visible = popupSwap;
+         this._diskItem.item.visible = popupDisk;
          this._gpuItem.item.visible = popupGpu && hasGpu;
          this._netItem.visible = popupNetwork;
 
@@ -966,6 +1031,7 @@ function makeWaveChart(color, height = 52) {
          if (!this._lastData && this._settings.get_boolean('monochrome-mode')) {
              this._applyPanelStaticColor(this._cpuGroup, MONOCHROME_STATE.className);
              this._applyPanelStaticColor(this._gpuGroup, MONOCHROME_STATE.className);
+             this._applyPanelStaticColor(this._diskGroup, MONOCHROME_STATE.className);
              this._applyPanelStaticColor(this._ramGroup, MONOCHROME_STATE.className);
              this._applyPanelStaticColor(this._swapGroup, MONOCHROME_STATE.className);
          }
@@ -992,6 +1058,10 @@ function _formatSpeed(kb) {
  function _formatMemory(mb) {
      if (mb >= 1024) return `${(mb / 1024).toFixed(1)} ${_('GiB')}`;
      return `${mb} ${_('MiB')}`;
+ }
+
+ function _formatDiskSpace(gib) {
+     return `${gib.toFixed(1)} ${_('GiB')}`;
  }
 
  function _formatGpuType() {
@@ -1035,14 +1105,7 @@ class SysMonExtension {
         if (this._settings.get_string('display-mode') !== 'all')
             return panels;
 
-        const dashToPanel = Main.extensionManager?.lookup?.('dash-to-panel@jderose9.github.com');
-        const panelManager = dashToPanel?.stateObj?.panelManager;
-        const collection = panelManager?.panels;
-        const candidates = Array.isArray(collection)
-            ? collection
-            : collection instanceof Map
-                ? Array.from(collection.values())
-                : Object.values(collection ?? {});
+        const candidates = global.dashToPanel?.panels ?? [];
         for (const candidate of candidates) {
             const panel = candidate?.panel ?? candidate;
             if (panel?.addToStatusArea && !panels.includes(panel))
@@ -1089,9 +1152,10 @@ class SysMonExtension {
              getCpuPercent(),
              getCpuTemperature(),
              getMemInfo(),
-             getNetSpeed()
-         ]).then(([cpu, cpuTemp, mem, net]) => {
-             const payload = { cpu, cpuTemp, mem, net };
+             getNetSpeed(),
+             getDiskInfo()
+         ]).then(([cpu, cpuTemp, mem, net, disk]) => {
+             const payload = { cpu, cpuTemp, mem, net, disk };
              if (_gpuType !== 'none') {
                  return getGpuPercent().then(gpu => {
                      this._gpuPct = gpu;

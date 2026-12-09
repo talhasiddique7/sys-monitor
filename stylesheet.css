@@ -316,6 +316,7 @@
 .tone-ram { color: #a78bfa; }
 .tone-swap { color: #facc15; }
 .tone-gpu { color: #c084fc; }
+.tone-disk { color: #2dd4bf; }
 .tone-up { color: #34d399; }
 .tone-down { color: #60a5fa; }
 .tone-mono { color: #deddda; }
@@ -337,6 +338,10 @@
     background-color: rgba(192, 132, 252, 0.14);
 }
 
+.sysmon-metric-icon-wrap.tone-disk {
+    background-color: rgba(45, 212, 191, 0.14);
+}
+
 .sysmon-net-icon-wrap.tone-down {
     background-color: rgba(96, 165, 250, 0.14);
 }
@@ -349,5 +354,6 @@
 .sysmon-metric-icon.tone-swap { color: #facc15; }
 
 .sysmon-metric-icon.tone-gpu { color: #c084fc; }
+.sysmon-metric-icon.tone-disk { color: #2dd4bf; }
 
 .sysmon-net-icon.tone-down { color: #60a5fa; }

@@ -105,5 +105,9 @@ export default class SysMonPreferences extends ExtensionPreferences {
             ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
             ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
         ]);
+        addResourcePage(window, settings, _('Disk'), 'drive-harddisk-symbolic', [
+            ['show-disk', _('Panel indicator'), _('Show root filesystem usage in the panel.')],
+            ['popup-show-disk', _('Popup details'), _('Show disk capacity and usage in the popup.')],
+        ]);
     }
 }

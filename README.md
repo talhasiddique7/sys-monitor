@@ -12,6 +12,7 @@ A lightweight, professional GNOME Shell extension that displays real-time system
 - **GPU Monitoring** - Supports NVIDIA (`nvidia-smi`), AMD (DRM sysfs), and Intel (`intel_gpu_top`)
 - **RAM Usage** - Memory consumption with percentage and detailed popup
 - **Swap Usage** - Swap space utilization
+- **Disk Usage** - Used and total capacity for the root filesystem
 - **Network Speed** - Live upload/download speeds in KB/s or MB/s
 - **Monochrome Mode** - Optional neutral indicators for users who prefer native-looking panel styling
 
@@ -192,18 +193,24 @@ Open **Extensions → System Monitor → Settings** to customize:
 | Setting | Description | Default |
 |---------|-------------|---------|
 | Refresh interval | Update frequency (1-10 seconds) | 2s |
+| Panel position | Place the indicator on the left, center, or right panel box | Right |
+| Display mode | Show on the primary panel or on panels provided by Dash to Panel | Primary display |
+| Open preferences on right-click | Open the settings window from the panel indicator | Enabled |
 | Monochrome mode | Use one neutral color instead of status colors | Disabled |
 | Compact Mode | Remove panel separators and reduce popup spacing/card styling | Disabled |
 | Show values | Show numbers next to panel indicators | Enabled |
 | Use text labels | Replace all panel metric icons with text labels | Disabled |
 | Panel: CPU | Display CPU usage in the panel | Enabled |
+| Panel: GPU | Display GPU usage in the panel when supported | Disabled |
 | Panel: RAM | Display RAM usage in the panel | Enabled |
 | Panel: Swap | Display swap usage in the panel | Enabled |
+| Panel: Disk | Display root filesystem usage in the panel | Disabled |
 | Panel: Network | Display upload and download speeds in the panel | Enabled |
 | Popup: CPU graph | Display the CPU graph and temperature in the popup | Enabled |
 | Popup: RAM graph | Display the RAM graph in the popup | Enabled |
 | Popup: GPU graph | Display GPU load in the popup | Enabled |
 | Popup: Swap graph | Display the swap graph in the popup | Enabled |
+| Popup: Disk | Display root filesystem capacity and usage in the popup | Enabled |
 | Popup: Network graphs | Display upload and download graphs in the popup | Enabled |
 
 ## Translations

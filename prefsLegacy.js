@@ -150,6 +150,10 @@ class Preferences {
             ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
             ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
         ]), new Gtk.Label({label: _('GPU')}));
+        notebook.append_page(this._buildResourcePage(_('Disk'), [
+            ['show-disk', _('Panel indicator'), _('Show root filesystem usage in the panel.')],
+            ['popup-show-disk', _('Popup details'), _('Show disk capacity and usage in the popup.')],
+        ]), new Gtk.Label({label: _('Disk')}));
         notebook.show_all();
         return notebook;
     }
