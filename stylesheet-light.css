@@ -3,6 +3,7 @@
 
 .sysmon-panel-value,
 .sysmon-popup-title,
+.sysmon-dashboard-chart-title,
 .sysmon-metric-title,
 .color-monochrome,
 .tone-mono {
@@ -14,6 +15,7 @@
 }
 
 .sysmon-header-icon,
+.sysmon-dashboard-chart-icon,
 .sysmon-popup-section,
 .sysmon-popup-subtitle,
 .sysmon-metric-detail,
@@ -32,6 +34,11 @@
 .sysmon-popup-header {
     background-color: rgba(128,128,128,0.08);
     border: 1px solid rgba(128,128,128,0.16);
+}
+
+.sysmon-dashboard-chart-panel {
+    background-color: rgba(128,128,128,0.12);
+    border: 1px solid rgba(128,128,128,0.18);
 }
 
 .sysmon-popup-section {

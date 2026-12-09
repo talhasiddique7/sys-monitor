@@ -344,6 +344,18 @@ msgid "Live resource usage"
 msgstr "Uso de recursos en tiempo real"
 
 #: extension.js extensionLegacy.js
+msgid "Live"
+msgstr "En vivo"
+
+#: extension.js extensionLegacy.js
+msgid "Refresh now"
+msgstr "Actualizar ahora"
+
+#: extension.js extensionLegacy.js
+msgid "CPU Usage"
+msgstr "Uso de CPU"
+
+#: extension.js extensionLegacy.js
 msgid "Open Preferences"
 msgstr "Abrir preferencias"
 

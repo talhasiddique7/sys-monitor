@@ -40,9 +40,18 @@ function addInfoRow(group, title, subtitle) {
     group.add(new Adw.ActionRow({title, subtitle}));
 }
 
-function addLinkRow(group, title, url) {
-    const row = new Adw.ActionRow({title, subtitle: url});
-    row.add_suffix(new Gtk.LinkButton({uri: url, label: _('Open')}));
+function addLinkRow(group, title, url, iconName) {
+    const row = new Adw.ActionRow({title, activatable: true});
+    row.add_prefix(new Gtk.Image({icon_name: iconName}));
+    row.add_suffix(new Gtk.Image({icon_name: 'web-browser-symbolic'}));
+    row.connect('activated', () => {
+        try {
+            if (!Gio.AppInfo.launch_default_for_uri(url, null))
+                console.error(`No application could open project link: ${url}`);
+        } catch (error) {
+            console.error(`Failed to open project link: ${error}`);
+        }
+    });
     group.add(row);
 }
 
@@ -115,11 +124,11 @@ export default class SysMonPreferences extends ExtensionPreferences {
             ['show-gpu', _('Panel indicator'), _('Show GPU usage in the panel when supported.')],
             ['popup-show-gpu', _('Popup details'), _('Show GPU load and history in the popup when supported.')],
         ]);
-        addResourcePage(window, settings, _('RAM'), 'memory-symbolic', [
+        addResourcePage(window, settings, _('RAM'), 'computer-symbolic', [
             ['show-ram', _('Panel indicator'), _('Show memory usage in the panel.')],
             ['popup-show-ram', _('Popup details'), _('Show memory usage and history in the popup.')],
         ]);
-        addResourcePage(window, settings, _('Swap'), 'media-swap-symbolic', [
+        addResourcePage(window, settings, _('Swap'), 'media-floppy-symbolic', [
             ['show-swap', _('Panel indicator'), _('Show swap usage in the panel.')],
             ['popup-show-swap', _('Popup details'), _('Show swap usage and history in the popup.')],
         ]);
@@ -140,18 +149,22 @@ export default class SysMonPreferences extends ExtensionPreferences {
             title: _('About'),
             icon_name: 'help-about-symbolic',
         });
-        const detailsGroup = new Adw.PreferencesGroup({title: _('Extension details')});
+        const detailsGroup = new Adw.PreferencesGroup({
+            title: metadata.name,
+            description: metadata.description,
+        });
         addInfoRow(detailsGroup, _('Version'), `v${metadata.version}`);
-        addInfoRow(detailsGroup, _('Description'), metadata.description);
         addInfoRow(detailsGroup, _('Supported GNOME Shell versions'),
             metadata['shell-version'].join(', '));
         addInfoRow(detailsGroup, _('License'), 'MIT');
         aboutPage.add(detailsGroup);
 
         const linksGroup = new Adw.PreferencesGroup({title: _('Project links')});
-        addLinkRow(linksGroup, _('GitHub repository'), 'https://github.com/talhasiddique7/sys-monitor');
-        addLinkRow(linksGroup, _('GNOME Extensions page'), metadata.url);
-        addLinkRow(linksGroup, _('Maintainer'), 'https://github.com/talhasiddique7');
+        addLinkRow(linksGroup, _('GitHub repository'),
+            'https://github.com/talhasiddique7/sys-monitor', 'text-x-generic-symbolic');
+        addLinkRow(linksGroup, _('GNOME Extensions page'), metadata.url, 'web-browser-symbolic');
+        addLinkRow(linksGroup, _('Maintainer'),
+            'https://github.com/talhasiddique7', 'avatar-default-symbolic');
         aboutPage.add(linksGroup);
         window.add(aboutPage);
     }

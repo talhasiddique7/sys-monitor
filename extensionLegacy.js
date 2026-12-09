@@ -577,6 +577,61 @@ function makeWaveChart(color, height = 52) {
     return canvas;
 }
 
+function makeCpuTimeline(color, height = 170) {
+    const canvas = new St.DrawingArea({ height, x_expand: true });
+    canvas._history = [];
+    canvas._color = color;
+    canvas._chartHeight = height;
+    canvas._maxPoints = CHART_POINTS;
+    canvas.connect('repaint', area => {
+        const cr = area.get_context();
+        const width = area.get_width();
+        const chartHeight = canvas._chartHeight;
+        const left = 38;
+        const right = 8;
+        const top = 8;
+        const bottom = 8;
+        const plotWidth = width - left - right;
+        const plotHeight = chartHeight - top - bottom;
+
+        cr.setLineWidth(1);
+        for (const fraction of [0, 0.5, 1]) {
+            const y = top + plotHeight * fraction;
+            cr.setSourceRGBA(1, 1, 1, 0.1);
+            cr.moveTo(left, y);
+            cr.lineTo(width - right, y);
+            cr.stroke();
+        }
+
+        const history = canvas._history;
+        if (history.length > 1 && plotWidth > 0 && plotHeight > 0) {
+            const offset = canvas._maxPoints - history.length;
+            const step = plotWidth / (canvas._maxPoints - 1);
+            const [r, g, b] = rgbaFromHex(canvas._color);
+            const xAt = index => left + (offset + index) * step;
+            const yAt = index => top + plotHeight * (1 - history[index] / 100);
+
+            cr.moveTo(xAt(0), chartHeight - bottom);
+            cr.lineTo(xAt(0), yAt(0));
+            for (let i = 1; i < history.length; i++)
+                cr.lineTo(xAt(i), yAt(i));
+            cr.lineTo(xAt(history.length - 1), chartHeight - bottom);
+            cr.closePath();
+            cr.setSourceRGBA(r, g, b, 0.16);
+            cr.fill();
+
+            cr.moveTo(xAt(0), yAt(0));
+            for (let i = 1; i < history.length; i++)
+                cr.lineTo(xAt(i), yAt(i));
+            cr.setSourceRGBA(r, g, b, 0.95);
+            cr.setLineWidth(2);
+            cr.stroke();
+        }
+        cr.$dispose();
+    });
+    return canvas;
+}
+
  function roundRect(cr, x, y, w, h, r) {
      cr.moveTo(x+r, y);
      cr.lineTo(x+w-r, y);
@@ -684,7 +739,7 @@ function makeWaveChart(color, height = 52) {
 
          this._buildPopup();
         this.menu.actor.add_style_class_name('sysmon-popup-menu');
-        this.menu.actor.set_width(360);
+         this.menu.actor.set_width(1040);
         this._syncCompactMode();
         this._syncVisibility();
     }
@@ -697,23 +752,26 @@ function makeWaveChart(color, height = 52) {
             else
                 actor.remove_style_class_name('sysmon-compact');
         }
-        this.menu.actor.set_width(compact ? 320 : 360);
+        this.menu.actor.set_width(compact ? 880 : 1040);
 
         for (const card of [this._upCard, this._downCard]) {
-            const height = compact ? 24 : 52;
+            const height = compact ? 24 : 36;
             card.wave._chartHeight = height;
             card.wave.set_height(height);
             card.wave.queue_repaint();
         }
 
         for (const card of [this._cpuItem, this._gpuItem, this._ramItem, this._swapItem, this._diskItem]) {
-            const width = compact ? 72 : 108;
-            const height = compact ? 20 : 30;
+            const width = compact ? 120 : 180;
+            const height = compact ? 22 : 32;
             card.sparkline._chartWidth = width;
             card.sparkline._chartHeight = height;
             card.sparkline.set_size(width, height);
             card.sparkline.queue_repaint();
         }
+        this._cpuChart._chartHeight = compact ? 130 : 170;
+        this._cpuChart.set_height(this._cpuChart._chartHeight);
+        this._cpuChart.queue_repaint();
     }
 
     _buildPopup() {
@@ -723,6 +781,20 @@ function makeWaveChart(color, height = 52) {
         heading.add_child(new St.Label({ text: _('System Monitor'), style_class: 'sysmon-popup-title' }));
         heading.add_child(new St.Label({ text: _('Live resource usage'), style_class: 'sysmon-popup-subtitle' }));
         header.add_child(heading);
+         const liveStatus = new St.Label({
+             text: _('Live'),
+             style_class: 'sysmon-live-status',
+             y_align: Clutter.ActorAlign.CENTER,
+         });
+         header.add_child(liveStatus);
+         const refreshBtn = new St.Button({
+             style_class: 'sysmon-header-btn',
+             accessible_name: _('Refresh now'),
+             child: new St.Icon({ icon_name: 'view-refresh-symbolic', style_class: 'sysmon-header-icon' }),
+             y_align: Clutter.ActorAlign.CENTER,
+         });
+         refreshBtn.connect('clicked', () => this._ext._tick());
+         header.add_child(refreshBtn);
          const prefsBtn = new St.Button({
              style_class: 'sysmon-header-btn',
             accessible_name: _('Open Preferences'),
@@ -734,23 +806,12 @@ function makeWaveChart(color, height = 52) {
          titleItem.add_child(header);
          this.menu.addMenuItem(titleItem);
 
-         this._addPopupSection(_('Resources'));
          this._cpuItem = this._makeMetricCard('cpu', 'CPU', _('Processor load'), true);
-         this.menu.addMenuItem(this._cpuItem.item);
-
          this._gpuItem = this._makeMetricCard('gpu', 'GPU', _('Graphics load'));
-         this.menu.addMenuItem(this._gpuItem.item);
-
          this._ramItem = this._makeMetricCard('ram', 'RAM', _('Memory in use'));
-         this.menu.addMenuItem(this._ramItem.item);
-
          this._swapItem = this._makeMetricCard('swap', 'Swap', _('Swap in use'));
-         this.menu.addMenuItem(this._swapItem.item);
-
          this._diskItem = this._makeMetricCard('disk', _('Disk'), _('Filesystem usage'));
-         this.menu.addMenuItem(this._diskItem.item);
 
-         this._addPopupSection(_('Network'));
          const netItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
          const netGrid = new St.BoxLayout({ style_class: 'sysmon-net-grid', x_expand: true });
 
@@ -760,8 +821,57 @@ function makeWaveChart(color, height = 52) {
          netGrid.add_child(this._upCard.box);
          netGrid.add_child(this._downCard.box);
          netItem.add_child(netGrid);
-         this.menu.addMenuItem(netItem);
          this._netItem = netItem;
+
+         const addDashboardRow = children => {
+             const item = new PopupMenu.PopupBaseMenuItem({
+                 reactive: false,
+                 style_class: 'sysmon-dashboard-row-item',
+             });
+             const row = new St.BoxLayout({
+                 vertical: false,
+                 x_expand: true,
+                 style_class: 'sysmon-dashboard-row',
+             });
+             for (const child of children) {
+                 child.x_expand = true;
+                 row.add_child(child);
+             }
+             item.add_child(row);
+             this.menu.addMenuItem(item);
+             this._dashboardRows.push({ item, children });
+         };
+         this._dashboardRows = [];
+         addDashboardRow([this._cpuItem.item, this._ramItem.item]);
+         addDashboardRow([this._gpuItem.item, this._diskItem.item]);
+         addDashboardRow([this._swapItem.item, this._netItem]);
+
+         const chartItem = new PopupMenu.PopupBaseMenuItem({
+             reactive: false,
+             style_class: 'sysmon-popup-item',
+         });
+         const chartPanel = new St.BoxLayout({
+             vertical: true,
+             x_expand: true,
+             style_class: 'sysmon-dashboard-chart-panel',
+         });
+         const chartHeading = new St.BoxLayout({
+             vertical: false,
+             style_class: 'sysmon-dashboard-chart-heading',
+         });
+         const chartIcon = makeDropdownIcon(this._ext);
+         chartIcon.set_style_class_name('sysmon-dashboard-chart-icon');
+         chartHeading.add_child(chartIcon);
+         chartHeading.add_child(new St.Label({
+             text: _('CPU Usage'),
+             style_class: 'sysmon-dashboard-chart-title',
+         }));
+         chartPanel.add_child(chartHeading);
+         this._cpuChart = makeCpuTimeline('#34d399');
+         chartPanel.add_child(this._cpuChart);
+         chartItem.add_child(chartPanel);
+         this.menu.addMenuItem(chartItem);
+         this._cpuChartItem = chartItem;
      }
 
      _addPopupSection(title) {
@@ -845,7 +955,13 @@ function makeWaveChart(color, height = 52) {
     }
 
      _makeNetCard(title, iconName, accentColor, tone) {
-         const box = new St.BoxLayout({ vertical: true, x_expand: true, style_class: 'sysmon-net-card' });
+         const box = new St.BoxLayout({ vertical: false, x_expand: true, style_class: 'sysmon-net-card' });
+         const body = new St.BoxLayout({
+             vertical: true,
+             x_expand: true,
+             y_align: Clutter.ActorAlign.CENTER,
+             style_class: 'sysmon-net-body',
+         });
          const top = new St.BoxLayout({ vertical: false, style_class: 'sysmon-net-top' });
          const iconWrap = makeIconBadge(this._ext, iconName, tone, 'net');
          top.add_child(iconWrap);
@@ -858,8 +974,9 @@ function makeWaveChart(color, height = 52) {
          valRow.add_child(unit);
 
          const wave = makeWaveChart(accentColor);
-         box.add_child(top);
-         box.add_child(valRow);
+         body.add_child(top);
+         body.add_child(valRow);
+         box.add_child(body);
          box.add_child(wave);
          return { box, iconWrap, val, unit, wave, accentColor };
      }
@@ -867,6 +984,10 @@ function makeWaveChart(color, height = 52) {
      update(data) {
          this._lastData = data;
          const { cpu, cpuTemp, gpu, mem, net, disk } = data;
+         pushChartHistory(this._cpuChart, cpu);
+         this._cpuChart._color = this._settings.get_boolean('monochrome-mode')
+             ? getMonochromeColor()
+             : '#34d399';
 
         this._cpuGroup.value.set_text(`${cpu}%`);
         this._gpuGroup.value.set_text(gpu === null ? '—' : `${gpu}%`);
@@ -1043,6 +1164,9 @@ function makeWaveChart(color, height = 52) {
          this._diskItem.item.visible = popupDisk;
          this._gpuItem.item.visible = popupGpu && hasGpu;
          this._netItem.visible = popupNetwork;
+         this._cpuChartItem.visible = popupCpu;
+         for (const row of this._dashboardRows)
+             row.item.visible = row.children.some(child => child.visible);
 
          this._applyPanelStaticColor(this._upGroup, 'color-up');
          this._applyPanelStaticColor(this._downGroup, 'color-down');

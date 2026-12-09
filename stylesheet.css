@@ -57,7 +57,7 @@
 }
 
 .sysmon-popup-menu {
-    padding: 8px 0 12px;
+    padding: 10px 0 12px;
 }
 
 .sysmon-popup-item {
@@ -72,6 +72,72 @@
     border-radius: 14px;
     background-color: rgba(255,255,255,0.055);
     border: 1px solid rgba(255,255,255,0.08);
+}
+
+.sysmon-live-status {
+    color: #34d399;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 0 6px;
+}
+
+.sysmon-dashboard-row-item {
+    padding: 0;
+    min-height: 0;
+}
+
+.sysmon-dashboard-row {
+    spacing: 10px;
+    padding: 0 10px 8px;
+}
+
+.sysmon-dashboard-row .sysmon-metric-card {
+    min-height: 100px;
+    margin: 0;
+    padding: 12px;
+    border-radius: 16px;
+}
+
+.sysmon-dashboard-row .sysmon-metric-icon-wrap {
+    width: 40px;
+    height: 40px;
+}
+
+.sysmon-dashboard-row .sysmon-metric-icon {
+    icon-size: 22px;
+}
+
+.sysmon-dashboard-row .sysmon-metric-side {
+    min-width: 180px;
+}
+
+.sysmon-dashboard-row .sysmon-net-grid {
+    padding: 0;
+}
+
+.sysmon-dashboard-chart-panel {
+    spacing: 12px;
+    padding: 14px 16px 10px;
+    margin: 0 10px 8px;
+    min-height: 210px;
+    border-radius: 16px;
+    background-color: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.07);
+}
+
+.sysmon-dashboard-chart-heading {
+    spacing: 10px;
+}
+
+.sysmon-dashboard-chart-icon {
+    icon-size: 18px;
+    color: rgba(246,245,244,0.65);
+}
+
+.sysmon-dashboard-chart-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: rgba(246,245,244,0.96);
 }
 
 .sysmon-popup-heading {
@@ -119,23 +185,23 @@
 }
 
 .sysmon-metric-card {
-    spacing: 12px;
-    padding: 14px 14px 12px;
-    margin: 0 10px 8px;
-    min-height: 72px;
-    border-radius: 14px;
+    spacing: 10px;
+    padding: 8px 10px;
+    margin: 0 10px 5px;
+    min-height: 52px;
+    border-radius: 12px;
     background-color: rgba(255,255,255,0.035);
     border: 1px solid rgba(255,255,255,0.05);
 }
 
 .sysmon-metric-icon-wrap {
-    width: 40px;
-    height: 40px;
-    border-radius: 11px;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
 }
 
 .sysmon-metric-icon {
-    icon-size: 22px;
+    icon-size: 18px;
     -st-icon-style: symbolic;
 }
 
@@ -157,8 +223,8 @@
 }
 
 .sysmon-metric-side {
-    spacing: 4px;
-    min-width: 108px;
+    spacing: 3px;
+    min-width: 84px;
 }
 
 .sysmon-metric-stats {
@@ -174,26 +240,30 @@
 
 .sysmon-metric-temp,
 .sysmon-metric-pct {
-    font-size: 14px;
+    font-size: 13px;
 }
 
 .sysmon-net-grid {
-    spacing: 8px;
+    spacing: 6px;
     padding: 0 10px 2px;
 }
 
 .sysmon-net-card {
     background-color: rgba(255,255,255,0.035);
-    border-radius: 14px;
-    padding: 12px 12px 0;
-    spacing: 4px;
+    border-radius: 12px;
+    padding: 8px;
+    spacing: 6px;
     border: 1px solid rgba(255,255,255,0.05);
-    min-height: 118px;
+    min-height: 64px;
+}
+
+.sysmon-net-body {
+    spacing: 2px;
 }
 
 .sysmon-net-top {
-    spacing: 8px;
-    padding: 0 2px;
+    spacing: 6px;
+    padding: 0;
 }
 
 .sysmon-net-icon-wrap {
@@ -214,19 +284,19 @@
 }
 
 .sysmon-net-value-row {
-    spacing: 4px;
-    padding: 0 2px 2px;
+    spacing: 3px;
+    padding: 0;
 }
 
 .sysmon-net-value {
-    font-size: 24px;
+    font-size: 19px;
     line-height: 1;
 }
 
 .sysmon-net-unit {
-    font-size: 12px;
+    font-size: 10px;
     color: rgba(246,245,244,0.42);
-    padding-top: 10px;
+    padding-top: 5px;
 }
 
 .sysmon-popup-menu.sysmon-compact {
@@ -243,6 +313,28 @@
 
 .sysmon-popup-menu.sysmon-compact .sysmon-popup-section {
     padding: 2px 10px 4px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-dashboard-row {
+    spacing: 6px;
+    padding: 0 8px 6px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-dashboard-row .sysmon-metric-card {
+    min-height: 78px;
+    padding: 8px;
+    border-radius: 12px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-dashboard-row .sysmon-metric-side {
+    min-width: 120px;
+}
+
+.sysmon-popup-menu.sysmon-compact .sysmon-dashboard-chart-panel {
+    spacing: 8px;
+    padding: 10px;
+    margin: 0 8px 6px;
+    min-height: 160px;
 }
 
 .sysmon-popup-menu.sysmon-compact .sysmon-metric-card {

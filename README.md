@@ -14,7 +14,7 @@ A lightweight, professional GNOME Shell extension that displays real-time system
 - **Swap Usage** - Swap space utilization
 - **Disk Usage** - Used and total capacity for the root filesystem
 - **Network Speed** - Live upload/download speeds in KB/s or MB/s
-- **Resource Popup** - Grouped live resource cards, history charts, and quick access to preferences
+- **Resource Dashboard** - Wide live resource cards, a CPU history chart, manual refresh, and quick access to preferences
 - **Monochrome Mode** - Optional neutral indicators for users who prefer native-looking panel styling
 
 Version 9 supports GNOME Shell 40-51. GNOME 51 uses the modern extension package, and its
