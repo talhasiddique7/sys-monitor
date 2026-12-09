@@ -218,3 +218,71 @@ msgstr "Gráficas de red"
 #: prefs.js
 msgid "Show upload and download graphs."
 msgstr "Muestra las gráficas de subida y bajada."
+
+#: prefs.js prefsLegacy.js
+msgid "Global"
+msgstr "General"
+
+#: prefs.js prefsLegacy.js
+msgid "Behavior"
+msgstr "Comportamiento"
+
+#: prefs.js prefsLegacy.js
+msgid "Control panel placement, interaction behavior, and shared formatting options."
+msgstr "Controla la posición del panel, la interacción y las opciones de formato compartidas."
+
+#: prefs.js prefsLegacy.js
+msgid "Panel Position"
+msgstr "Posición del panel"
+
+#: prefs.js prefsLegacy.js
+msgid "Choose where the indicator appears in the panel."
+msgstr "Elige dónde aparece el indicador en el panel."
+
+#: prefs.js prefsLegacy.js
+msgid "Left"
+msgstr "Izquierda"
+
+#: prefs.js prefsLegacy.js
+msgid "Center"
+msgstr "Centro"
+
+#: prefs.js prefsLegacy.js
+msgid "Right"
+msgstr "Derecha"
+
+#: prefs.js prefsLegacy.js
+msgid "Display Mode"
+msgstr "Modo de visualización"
+
+#: prefs.js prefsLegacy.js
+msgid "Show on every panel provided by Dash to Panel when available; otherwise use the primary panel."
+msgstr "Muestra el indicador en los paneles de Dash to Panel cuando esté disponible; de lo contrario, usa el panel principal."
+
+#: prefs.js prefsLegacy.js
+msgid "Use every Dash to Panel panel when available; otherwise use the primary panel."
+msgstr "Usa todos los paneles de Dash to Panel cuando esté disponible; de lo contrario, usa el panel principal."
+
+#: prefs.js prefsLegacy.js
+msgid "Primary Display Only"
+msgstr "Solo pantalla principal"
+
+#: prefs.js prefsLegacy.js
+msgid "All Displays (Dash to Panel)"
+msgstr "Todas las pantallas (Dash to Panel)"
+
+#: prefs.js prefsLegacy.js
+msgid "Open Preferences on Right-click"
+msgstr "Abrir preferencias con clic derecho"
+
+#: prefs.js prefsLegacy.js
+msgid "Show the preferences window when the indicator is right-clicked."
+msgstr "Muestra las preferencias al hacer clic derecho en el indicador."
+
+#: prefs.js prefsLegacy.js
+msgid "Appearance"
+msgstr "Apariencia"
+
+#: prefs.js prefsLegacy.js
+msgid "Adjust how values are formatted and displayed in the panel and popup."
+msgstr "Ajusta el formato y la visualización de los valores en el panel y el desplegable."

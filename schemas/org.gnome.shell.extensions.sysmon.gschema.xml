@@ -14,6 +14,18 @@
       <default>false</default>
       <summary>Use a compact panel and popup layout</summary>
     </key>
+    <key name="panel-position" type="s">
+      <default>'right'</default>
+      <summary>Panel position</summary>
+    </key>
+    <key name="display-mode" type="s">
+      <default>'primary'</default>
+      <summary>Display mode</summary>
+    </key>
+    <key name="open-preferences-on-right-click" type="b">
+      <default>true</default>
+      <summary>Open preferences when right-clicking the panel indicator</summary>
+    </key>
     <key name="panel-show-values" type="b">
       <default>true</default>
       <summary>Show metric values in the panel</summary>

@@ -1,4 +1,3 @@
-// Legacy preferences for GNOME 40-42 (Gtk-based, no libadwaita)
 const Gtk = imports.gi.Gtk;
 const ExtensionUtils = imports.misc.extensionUtils;
 const _ = ExtensionUtils.gettext;
@@ -9,13 +8,12 @@ class Preferences {
     }
 
     getSettings() {
-        if (!this._settings) {
+        if (!this._settings)
             this._settings = ExtensionUtils.getSettings('org.gnome.shell.extensions.sysmon');
-        }
         return this._settings;
     }
 
-    _addSection(frame, title) {
+    _addSection(frame, title, description = null) {
         const label = new Gtk.Label({
             label: `<b>${title}</b>`,
             use_markup: true,
@@ -23,42 +21,73 @@ class Preferences {
             margin_top: 12,
         });
         frame.pack_start(label, false, false, 0);
+        if (description) {
+            const subtitle = new Gtk.Label({
+                label: description,
+                halign: Gtk.Align.START,
+                wrap: true,
+            });
+            frame.pack_start(subtitle, false, false, 0);
+        }
     }
 
-    _addSwitch(frame, key, label) {
-        const switchLabel = new Gtk.Label({
-            label: label,
-            halign: Gtk.Align.START,
-        });
-        const switchWidget = new Gtk.Switch({
-            active: this.getSettings().get_boolean(key),
-        });
-        switchWidget.connect('notify::active', (widget) => {
-            this.getSettings().set_boolean(key, widget.active);
-        });
-
-        const switchBox = new Gtk.Box({
+    _addSwitch(frame, key, title, subtitle = null) {
+        const row = new Gtk.Box({
             orientation: Gtk.Orientation.HORIZONTAL,
             spacing: 10,
         });
-        switchBox.pack_start(switchLabel, true, true, 0);
-        switchBox.pack_start(switchWidget, false, false, 0);
-        frame.pack_start(switchBox, false, false, 0);
+        const text = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 2,
+            hexpand: true,
+        });
+        text.pack_start(new Gtk.Label({label: title, halign: Gtk.Align.START}), false, false, 0);
+        if (subtitle)
+            text.pack_start(new Gtk.Label({label: subtitle, halign: Gtk.Align.START, wrap: true}), false, false, 0);
+        const toggle = new Gtk.Switch({active: this.getSettings().get_boolean(key)});
+        toggle.connect('notify::active', widget => this.getSettings().set_boolean(key, widget.active));
+        row.pack_start(text, true, true, 0);
+        row.pack_end(toggle, false, false, 0);
+        frame.pack_start(row, false, false, 0);
     }
 
-    buildPrefsWidget() {
+    _addStringCombo(frame, key, title, subtitle, choices) {
+        const row = new Gtk.Box({
+            orientation: Gtk.Orientation.HORIZONTAL,
+            spacing: 12,
+        });
+        const text = new Gtk.Box({
+            orientation: Gtk.Orientation.VERTICAL,
+            spacing: 2,
+            hexpand: true,
+        });
+        text.pack_start(new Gtk.Label({label: title, halign: Gtk.Align.START}), false, false, 0);
+        text.pack_start(new Gtk.Label({label: subtitle, halign: Gtk.Align.START, wrap: true}), false, false, 0);
+        const combo = new Gtk.ComboBoxText();
+        choices.forEach(([value, label]) => combo.append(value, label));
+        combo.active_id = this.getSettings().get_string(key);
+        combo.connect('changed', widget => {
+            if (widget.active_id)
+                this.getSettings().set_string(key, widget.active_id);
+        });
+        row.pack_start(text, true, true, 0);
+        row.pack_end(combo, false, false, 0);
+        frame.pack_start(row, false, false, 0);
+    }
+
+    _buildGlobalPage() {
         const frame = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             spacing: 10,
-            margin: 10,
+            margin: 16,
         });
+        this._addSection(frame, _('Behavior'),
+            _('Control panel placement, interaction behavior, and shared formatting options.'));
 
-        this._addSection(frame, _('General'));
-
-        // Refresh interval
         const intervalLabel = new Gtk.Label({
             label: _('Refresh interval (seconds)'),
             halign: Gtk.Align.START,
+            hexpand: true,
         });
         const intervalAdjustment = new Gtk.Adjustment({
             lower: 1,
@@ -66,50 +95,42 @@ class Preferences {
             step_increment: 1,
             value: this.getSettings().get_int('refresh-interval'),
         });
-        const intervalSpin = new Gtk.SpinButton({
-            adjustment: intervalAdjustment,
-        });
-        intervalSpin.connect('value-changed', (widget) => {
-            this.getSettings().set_int('refresh-interval', widget.value);
-        });
+        const intervalSpin = new Gtk.SpinButton({adjustment: intervalAdjustment});
+        intervalSpin.connect('value-changed', widget =>
+            this.getSettings().set_int('refresh-interval', widget.value));
+        const intervalRow = new Gtk.Box({orientation: Gtk.Orientation.HORIZONTAL, spacing: 10});
+        intervalRow.pack_start(intervalLabel, true, true, 0);
+        intervalRow.pack_end(intervalSpin, false, false, 0);
+        frame.pack_start(intervalRow, false, false, 0);
 
-        const intervalBox = new Gtk.Box({
-            orientation: Gtk.Orientation.HORIZONTAL,
-            spacing: 10,
-        });
-        intervalBox.pack_start(intervalLabel, true, true, 0);
-        intervalBox.pack_start(intervalSpin, false, false, 0);
-        frame.pack_start(intervalBox, false, false, 0);
+        this._addStringCombo(frame, 'panel-position', _('Panel Position'),
+            _('Choose where the indicator appears in the panel.'),
+            [['left', _('Left')], ['center', _('Center')], ['right', _('Right')]]);
+        this._addStringCombo(frame, 'display-mode', _('Display Mode'),
+            _('Use every Dash to Panel panel when available; otherwise use the primary panel.'),
+            [['primary', _('Primary Display Only')], ['all', _('All Displays (Dash to Panel)')]]);
+        this._addSwitch(frame, 'open-preferences-on-right-click',
+            _('Open Preferences on Right-click'),
+            _('Show the preferences window when the indicator is right-clicked.'));
 
-        this._addSwitch(frame, 'monochrome-mode', _('Monochrome mode'));
-        this._addSwitch(frame, 'compact-mode', _('Compact Mode'));
-
-        this._addSection(frame, _('Panel'));
-
-        this._addSwitch(frame, 'panel-show-values', _('Show values'));
-        this._addSwitch(frame, 'panel-text-labels', _('Use text labels'));
-
-        const panelToggles = [
-            ['show-cpu', _('CPU')],
-            ['show-ram', _('RAM')],
-            ['show-swap', _('Swap')],
-            ['show-network', _('Network')],
-        ];
-        panelToggles.forEach(([key, label]) => this._addSwitch(frame, key, label));
-
-        this._addSection(frame, _('Popup'));
-
-        const popupToggles = [
-            ['popup-show-cpu', _('CPU graph')],
-            ['popup-show-ram', _('RAM graph')],
-            ['popup-show-gpu', _('GPU graph')],
-            ['popup-show-swap', _('Swap graph')],
-            ['popup-show-network', _('Network graphs')],
-        ];
-        popupToggles.forEach(([key, label]) => this._addSwitch(frame, key, label));
-
-        frame.show_all();
+        this._addSection(frame, _('Appearance'),
+            _('Adjust how values are formatted and displayed in the panel and popup.'));
+        this._addSwitch(frame, 'monochrome-mode', _('Monochrome mode'),
+            _('Use one neutral color instead of status colors.'));
+        this._addSwitch(frame, 'compact-mode', _('Compact Mode'),
+            _('Remove panel separators and reduce popup spacing.'));
         return frame;
+    }
+
+    _buildPrefsWidget() {
+        const notebook = new Gtk.Notebook({
+            hexpand: true,
+            vexpand: true,
+            margin: 8,
+        });
+        notebook.append_page(this._buildGlobalPage(), new Gtk.Label({label: _('Global')}));
+        notebook.show_all();
+        return notebook;
     }
 }
 
@@ -123,6 +144,5 @@ function init() {
 function buildPrefsWidget() {
     if (!prefs)
         prefs = new Preferences();
-
-    return prefs.buildPrefsWidget();
+    return prefs._buildPrefsWidget();
 }

@@ -587,6 +587,14 @@ function makeWaveChart(color, height = 52) {
              else
                  this._syncVisibility();
          }));
+        this.connect('button-press-event', (_actor, event) => {
+            if (event.get_button() === 3 &&
+                this._settings.get_boolean('open-preferences-on-right-click')) {
+                this._ext.openPreferences();
+                return Clutter.EVENT_STOP;
+            }
+            return Clutter.EVENT_PROPAGATE;
+        });
 
         this._panelBox = new St.BoxLayout({
             style_class: 'sysmon-panel-box',
@@ -987,6 +995,8 @@ class SysMonExtension {
         this._gpuPct = 0;
         this._settings = null;
         this._refreshChangedId = 0;
+        this._placementChangedIds = [];
+        this._indicators = [];
     }
 
     async enable() {
@@ -995,13 +1005,51 @@ class SysMonExtension {
             this._restartTimer();
             this._tick();
         });
-        this._indicator = new Indicator(this);
-        Main.panel.addToStatusArea('sysmonitor@talhasiddique7', this._indicator);
+        this._placementChangedIds = ['panel-position', 'display-mode'].map(key =>
+            this._settings.connect(`changed::${key}`, () => this._rebuildIndicators()));
+        this._rebuildIndicators();
 
         await Promise.all([detectGpu(), discoverCpuTempSensor()]);
         this._gpuPct = 0;
         this._startTimer();
         this._tick();
+    }
+
+    _getTargetPanels() {
+        const panels = [Main.panel];
+        if (this._settings.get_string('display-mode') !== 'all')
+            return panels;
+
+        const dashToPanel = Main.extensionManager?.lookup?.('dash-to-panel@jderose9.github.com');
+        const panelManager = dashToPanel?.stateObj?.panelManager;
+        const collection = panelManager?.panels;
+        const candidates = Array.isArray(collection)
+            ? collection
+            : collection instanceof Map
+                ? Array.from(collection.values())
+                : Object.values(collection ?? {});
+        for (const candidate of candidates) {
+            const panel = candidate?.panel ?? candidate;
+            if (panel?.addToStatusArea && !panels.includes(panel))
+                panels.push(panel);
+        }
+        return panels;
+    }
+
+    _rebuildIndicators() {
+        for (const indicator of this._indicators)
+            indicator.destroy();
+        this._indicators = [];
+
+        const position = this._settings.get_string('panel-position');
+        const box = ['left', 'center', 'right'].includes(position) ? position : 'right';
+        const panels = this._getTargetPanels();
+        panels.forEach((panel, index) => {
+            const indicator = new Indicator(this);
+            panel.addToStatusArea(`sysmonitor@talhasiddique7-${index}`, indicator, 0, box);
+            this._indicators.push(indicator);
+        });
+        this._indicator = this._indicators[0] ?? null;
     }
 
      _startTimer() {
@@ -1032,12 +1080,17 @@ class SysMonExtension {
              if (_gpuType !== 'none') {
                  return getGpuPercent().then(gpu => {
                      this._gpuPct = gpu;
-                     this._indicator.update({ ...payload, gpu: _gpuType !== 'none' ? this._gpuPct : null });
+                     this._updateIndicators({ ...payload, gpu: _gpuType !== 'none' ? this._gpuPct : null });
                  });
              }
-             this._indicator.update({ ...payload, gpu: _gpuType !== 'none' ? this._gpuPct : null });
+             this._updateIndicators({ ...payload, gpu: _gpuType !== 'none' ? this._gpuPct : null });
          }).catch(error => global.logError(error, 'SysMon update failed'));
     }
+
+     _updateIndicators(data) {
+         for (const indicator of this._indicators)
+             indicator.update(data);
+     }
 
      getSettings() {
          return ExtensionUtils.getSettings('org.gnome.shell.extensions.sysmon');
@@ -1053,8 +1106,14 @@ class SysMonExtension {
              this._settings.disconnect(this._refreshChangedId);
              this._refreshChangedId = 0;
          }
-         if (this._indicator)
-             this._indicator.destroy();
+         if (this._settings) {
+             for (const id of this._placementChangedIds)
+                 this._settings.disconnect(id);
+         }
+         this._placementChangedIds = [];
+         for (const indicator of this._indicators)
+             indicator.destroy();
+         this._indicators = [];
          this._indicator = null;
          this._settings = null;
          _prevCpu = null;
