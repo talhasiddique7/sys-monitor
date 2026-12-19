@@ -9,6 +9,13 @@
 - Refined compact layouts and added a demo animation.
 - Fixed production checks when the UI check script is not executable.
 
+## Contributors and thanks
+
+- [@talhasiddique7](https://github.com/talhasiddique7) — release maintainer and author of the dashboard, panel, monitoring, preferences, and packaging work.
+- [@mariorobertofortunato](https://github.com/mariorobertofortunato) — compact popup spacing improvements (PR #13).
+
+Thanks to both for their contributions.
+
 ## Screenshots
 
 ### Panel styles
