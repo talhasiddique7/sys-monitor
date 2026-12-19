@@ -68,6 +68,54 @@
 .sysmon-panel-chevron { icon-size: 16px; opacity: 0.9; }
 .sysmon-panel-indicator { background-color: transparent; border: none; box-shadow: none; padding: 0; }
 
+.sysmon-panel-box.sysmon-pill {
+    spacing: 5px;
+    padding: 3px 7px;
+    min-height: 28px;
+    background-gradient-direction: horizontal;
+    background-gradient-start: rgba(28,58,102,0.94);
+    background-gradient-end: rgba(20,39,78,0.94);
+    border: 1px solid rgba(156,199,255,0.22);
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(7,18,48,0.32);
+}
+
+.sysmon-panel-box.sysmon-pill .sysmon-panel-metric {
+    spacing: 4px;
+    padding: 1px 3px;
+    min-height: 22px;
+}
+
+.sysmon-panel-box.sysmon-pill .sysmon-panel-icon {
+    width: 16px;
+    height: 16px;
+    padding: 2px;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 999px;
+    background-color: rgba(255,255,255,0.055);
+}
+
+.sysmon-panel-box.sysmon-pill .sysmon-panel-label {
+    color: rgba(206,221,245,0.78);
+    font-size: 10px;
+    letter-spacing: 0.02em;
+}
+
+.sysmon-panel-box.sysmon-pill .sysmon-panel-value {
+    color: rgba(248,251,255,0.98);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.sysmon-panel-box.sysmon-pill .sysmon-panel-sep {
+    width: 1px;
+    min-width: 1px;
+    padding: 0;
+    margin: 3px 1px;
+    color: transparent;
+    background-color: rgba(210,229,255,0.18);
+}
+
 /* Keep the arrow actor transparent; draw the surface on the popup content itself. */
 .sysmon-popup-menu {
     padding: 0;

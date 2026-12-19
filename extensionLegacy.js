@@ -691,6 +691,7 @@ function makeCpuTimeline(color, height = 170) {
          this._settingsChangedIds = [
              'monochrome-mode',
              'compact-mode',
+             'pill-style',
              'panel-show-values',
              'panel-text-labels',
              'show-cpu',
@@ -709,6 +710,8 @@ function makeCpuTimeline(color, height = 170) {
          ].map(key => this._settings.connect(`changed::${key}`, () => {
              if (key === 'compact-mode')
                  this._syncCompactMode();
+             if (key === 'pill-style')
+                 this._syncPillStyle();
              if (this._lastData)
                  this.update(this._lastData);
              else
@@ -776,6 +779,17 @@ function makeCpuTimeline(color, height = 170) {
         this.menu.actor.add_style_class_name('sysmon-popup-menu');
          this._syncPopupLayout();
         this._syncCompactMode();
+        this._syncPillStyle();
+        this._syncVisibility();
+    }
+
+    _syncPillStyle() {
+        const pillStyle = this._settings.get_boolean('pill-style');
+        if (pillStyle)
+            this._panelBox.add_style_class_name('sysmon-pill');
+        else
+            this._panelBox.remove_style_class_name('sysmon-pill');
+        this._chevron.visible = !pillStyle && !this._settings.get_boolean('compact-mode');
         this._syncVisibility();
     }
 
@@ -785,6 +799,7 @@ function makeCpuTimeline(color, height = 170) {
 
     _syncCompactMode() {
         const compact = this._settings.get_boolean('compact-mode');
+        const pillStyle = this._settings.get_boolean('pill-style');
         for (const actor of [this._panelBox, this.menu.actor]) {
             if (compact)
                 actor.add_style_class_name('sysmon-compact');
@@ -792,6 +807,7 @@ function makeCpuTimeline(color, height = 170) {
                 actor.remove_style_class_name('sysmon-compact');
         }
         this._syncPopupLayout();
+        this._chevron.visible = !compact && !pillStyle;
 
         for (const card of [this._upCard, this._downCard]) {
             const height = compact ? 24 : 36;

@@ -856,6 +856,7 @@ class Indicator extends PanelMenu.Button {
         this._settingsChangedIds = [
             'monochrome-mode',
             'compact-mode',
+            'pill-style',
             'panel-show-values',
             'panel-text-labels',
             'show-cpu',
@@ -878,6 +879,8 @@ class Indicator extends PanelMenu.Button {
         ].map(key => this._settings.connect(`changed::${key}`, () => {
             if (key === 'compact-mode')
                 this._syncCompactMode();
+            if (key === 'pill-style')
+                this._syncPillStyle();
             if (key === 'theme')
                 this._syncTheme();
             if (this._lastData)
@@ -961,6 +964,17 @@ class Indicator extends PanelMenu.Button {
         this._syncTheme();
         this._syncPopupLayout();
         this._syncCompactMode();
+        this._syncPillStyle();
+        this._syncVisibility();
+    }
+
+    _syncPillStyle() {
+        const pillStyle = this._settings.get_boolean('pill-style');
+        if (pillStyle)
+            this._panelBox.add_style_class_name('sysmon-pill');
+        else
+            this._panelBox.remove_style_class_name('sysmon-pill');
+        this._chevron.visible = !pillStyle && !this._settings.get_boolean('compact-mode');
         this._syncVisibility();
     }
 
@@ -1068,6 +1082,7 @@ class Indicator extends PanelMenu.Button {
 
     _syncCompactMode() {
         const compact = this._settings.get_boolean('compact-mode');
+        const pillStyle = this._settings.get_boolean('pill-style');
         for (const actor of [this._panelBox, this.menu.actor]) {
             if (compact)
                 actor.add_style_class_name('sysmon-compact');
@@ -1075,7 +1090,7 @@ class Indicator extends PanelMenu.Button {
                 actor.remove_style_class_name('sysmon-compact');
         }
         this._syncPopupLayout();
-        this._chevron.visible = !compact;
+        this._chevron.visible = !compact && !pillStyle;
     }
 
     _buildPopup() {

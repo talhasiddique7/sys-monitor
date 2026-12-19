@@ -113,6 +113,12 @@ export default class SysMonPreferences extends ExtensionPreferences {
         });
         settings.bind('compact-mode', compactRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         appearanceGroup.add(compactRow);
+        const pillStyleRow = new Adw.SwitchRow({
+            title: _('Pill Style'),
+            subtitle: _('Show the panel indicators in a compact clean glass pill.'),
+        });
+        settings.bind('pill-style', pillStyleRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        appearanceGroup.add(pillStyleRow);
         addStringRow(appearanceGroup, settings, 'theme', _('Theme'),
             _('Follow the desktop color scheme or force one appearance.'),
             [['auto', _('Automatic')], ['dark', _('Dark')], ['light', _('Light')]]);

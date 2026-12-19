@@ -14,6 +14,10 @@
       <default>false</default>
       <summary>Use a compact panel and popup layout</summary>
     </key>
+    <key name="pill-style" type="b">
+      <default>false</default>
+      <summary>Use the compact glass pill panel style</summary>
+    </key>
     <key name="popup-size" type="s">
       <default>'large'</default>
       <summary>Popup widget size</summary>
