@@ -1,5 +1,7 @@
 # System Monitor
 
+![System Monitor Demo](screenshots/system_monitor.gif)
+
 A lightweight, professional GNOME Shell extension that displays real-time system resource usage directly in your top panel.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
