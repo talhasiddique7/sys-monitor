@@ -13,7 +13,7 @@ check:
 
 # Static validation for the Aurora glass UI requirements
 ui-check:
-	./scripts/check-ui.sh
+	bash ./scripts/check-ui.sh
 
 # Build both variants and install the matching variant
 pack:

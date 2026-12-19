@@ -269,15 +269,16 @@ All monitoring is done locally without external dependencies (except for NVIDIA 
 
 ## Screenshots
 
-### Panel View
-Compact indicators in the GNOME top panel showing real-time system metrics:
+### Panel Views
+Compact indicators in two GNOME panel styles, showing real-time system metrics:
 
-![Panel View](screenshots/panel.png)
+![Panel View - Pill Style](screenshots/panel_1.jpg)
+![Panel View - Compact Style](screenshots/panel_2.jpg)
 
 ### Detailed Popup
 Click any panel indicator to open the detailed popup with progress bars:
 
-![Popup View](screenshots/popup.png)
+![Popup View](screenshots/popup.jpg)
 
 ## Contributing
 
