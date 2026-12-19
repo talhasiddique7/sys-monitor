@@ -118,9 +118,9 @@ class Preferences {
         this._addSwitch(frame, 'monochrome-mode', _('Monochrome mode'),
             _('Use one neutral color instead of status colors.'));
         this._addSwitch(frame, 'compact-mode', _('Compact Mode'),
-            _('Remove panel separators and reduce popup spacing.'));
-        this._addSwitch(frame, 'pill-style', _('Pill Style'),
-            _('Show the panel indicators in a compact clean glass pill.'));
+            _('Reduce popup spacing and condense the pill panel to icons and values.'));
+        this._addSwitch(frame, 'pill-style', _('Compact Panel Style'),
+            _('Show panel metrics in a glass pill with dividers and usage bars.'));
         this._addSwitch(frame, 'panel-text-labels', _('Use text labels in the panel'),
             _('Replace metric icons with CPU, RAM, and network labels.'));
         return frame;

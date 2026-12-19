@@ -614,6 +614,36 @@ function makePanelGauge(ext, iconName, colorClass) {
     return gauge;
 }
 
+function makePanelProgressBar() {
+    const bar = new St.DrawingArea({
+        height: 4,
+        x_expand: true,
+        style_class: 'sysmon-panel-progress',
+    });
+    bar._value = 0;
+    bar._color = '#34d399';
+    bar.connect('repaint', area => {
+        const cr = area.get_context();
+        const width = area.get_width();
+        const height = area.get_height() || 4;
+        if (width > 0) {
+            roundRect(cr, 0, 0, width, height, height / 2);
+            cr.setSourceRGBA(0.18, 0.25, 0.38, 0.18);
+            cr.fill();
+
+            const fillWidth = width * Math.max(0, Math.min(100, area._value)) / 100;
+            if (fillWidth > 0) {
+                const [r, g, b] = rgbaFromHex(area._color);
+                roundRect(cr, 0, 0, fillWidth, height, Math.min(height / 2, fillWidth / 2));
+                cr.setSourceRGBA(r, g, b, 0.96);
+                cr.fill();
+            }
+        }
+        cr.$dispose();
+    });
+    return bar;
+}
+
 function makeDropdownIcon(ext) {
     const icon = new St.Icon({
         style_class: 'sysmon-panel-chevron',
@@ -937,8 +967,10 @@ class Indicator extends PanelMenu.Button {
             'network-units',
             'temperature-unit',
         ].map(key => this._settings.connect(`changed::${key}`, () => {
-            if (key === 'compact-mode')
+            if (key === 'compact-mode') {
                 this._syncCompactMode();
+                this._syncPillStyle();
+            }
             if (key === 'pill-style')
                 this._syncPillStyle();
             if (key === 'theme')
@@ -1030,6 +1062,7 @@ class Indicator extends PanelMenu.Button {
 
     _syncPillStyle() {
         const pillStyle = this._settings.get_boolean('pill-style');
+        const compact = this._settings.get_boolean('compact-mode');
         if (pillStyle)
             this._panelBox.add_style_class_name('sysmon-pill');
         else
@@ -1037,9 +1070,13 @@ class Indicator extends PanelMenu.Button {
         for (const group of [
             this._cpuGroup, this._gpuGroup, this._ramGroup, this._swapGroup, this._diskGroup,
         ]) {
-            group.gauge.set_size(pillStyle ? 20 : 14, pillStyle ? 20 : 14);
-            group.gauge._ring.visible = pillStyle;
-            group.icon.set_icon_size(pillStyle ? 10 : 14);
+            group.box.layout_manager.set_orientation(pillStyle && !compact
+                ? Clutter.Orientation.VERTICAL
+                : Clutter.Orientation.HORIZONTAL);
+            group.progress.visible = pillStyle && !compact;
+            group.gauge.set_size(14, 14);
+            group.gauge._ring.visible = false;
+            group.icon.set_icon_size(14);
             group.gauge._ring.queue_repaint();
         }
         this._chevron.visible = !pillStyle && !this._settings.get_boolean('compact-mode');
@@ -1209,6 +1246,18 @@ class Indicator extends PanelMenu.Button {
             style_class: 'sysmon-live-status',
             y_align: Clutter.ActorAlign.CENTER,
         }));
+        const settingsButton = new St.Button({
+            style_class: 'sysmon-header-action',
+            can_focus: true,
+            accessible_name: _('Open Settings'),
+            child: new St.Icon({
+                icon_name: 'preferences-system-symbolic',
+                style_class: 'sysmon-header-action-icon',
+                icon_size: 14,
+            }),
+        });
+        settingsButton.connect('clicked', () => this._ext.openPreferences?.());
+        header.add_child(settingsButton);
         this._dashboard.add_child(header);
 
         this._cpuItem = this._makeMetricCard('cpu', 'CPU', _('Processor load'), true);
@@ -1556,7 +1605,6 @@ class Indicator extends PanelMenu.Button {
             ? makePanelGauge(this._ext, iconName, valueClass)
             : null;
         const icon = gauge?._icon ?? makePanelIcon(this._ext, iconName, valueClass);
-        box.add_child(gauge ?? icon);
 
         const labelText = {
             cpu: _('CPU'),
@@ -1572,7 +1620,6 @@ class Indicator extends PanelMenu.Button {
             style_class: `sysmon-panel-label ${valueClass}`,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        box.add_child(label);
 
         const value = new St.Label({
             text: valueText,
@@ -1582,9 +1629,27 @@ class Indicator extends PanelMenu.Button {
         });
         if (valueWidth)
             value.set_width(valueWidth);
-        box.add_child(value);
 
-        return {box, icon, gauge, label, value};
+        let progress = null;
+        if (gauge) {
+            const heading = new St.BoxLayout({
+                style_class: 'sysmon-panel-metric-heading',
+                y_align: Clutter.ActorAlign.CENTER,
+            });
+            heading.add_child(gauge);
+            heading.add_child(label);
+            heading.add_child(value);
+            box.add_child(heading);
+            progress = makePanelProgressBar();
+            progress.visible = false;
+            box.add_child(progress);
+        } else {
+            box.add_child(icon);
+            box.add_child(label);
+            box.add_child(value);
+        }
+
+        return {box, icon, gauge, label, value, progress};
     }
 
     update(data) {
@@ -1746,6 +1811,7 @@ class Indicator extends PanelMenu.Button {
             ? group.gauge?._accentColor ?? state.color
             : state.color;
         this._updatePanelGauge(group, pct, gaugeColor);
+        this._updatePanelProgress(group, pct, gaugeColor);
         group.icon.set_style(state.className === 'color-normal' && group.gauge
             ? `color: ${group.gauge._accentColor};`
             : null);
@@ -1762,6 +1828,14 @@ class Indicator extends PanelMenu.Button {
         group.gauge._ring.queue_repaint();
     }
 
+    _updatePanelProgress(group, pct, color) {
+        if (!group.progress)
+            return;
+        group.progress._value = Math.max(0, Math.min(100, pct ?? 0));
+        group.progress._color = color;
+        group.progress.queue_repaint();
+    }
+
     _applyPanelStaticColor(group, colorClass) {
         const activeClass = this._settings.get_boolean('monochrome-mode')
             ? MONOCHROME_STATE.className
@@ -1770,6 +1844,8 @@ class Indicator extends PanelMenu.Button {
             (activeClass === MONOCHROME_STATE.className ? MONOCHROME_STATE : null);
         if (state)
             this._updatePanelGauge(group, group.gauge?._ring._value, state.color);
+        if (state)
+            this._updatePanelProgress(group, group.progress?._value, state.color);
         group.icon.set_style(null);
         group.icon.set_style_class_name(`sysmon-panel-icon ${activeClass}`);
         group.label.set_style_class_name(`sysmon-panel-label ${activeClass}`);
@@ -1815,7 +1891,7 @@ class Indicator extends PanelMenu.Button {
                 group.gauge.visible = !textLabels;
             else
                 group.icon.visible = !textLabels;
-            group.label.visible = textLabels;
+            group.label.visible = textLabels || (pillStyle && !compact);
         }
 
         this._cpuGroup.value.visible = showValues;
@@ -1827,7 +1903,12 @@ class Indicator extends PanelMenu.Button {
         this._downGroup.value.visible = showValues;
 
         const showPanelContent = showValues || textLabels || pillStyle;
-        const showSeparators = (!compact || pillStyle) && showPanelContent;
+        const showSeparators = !compact && showPanelContent;
+        for (const separator of [
+            this._cpuRamSep, this._swapSep, this._gpuSep,
+            this._diskSep, this._netSep, this._upDownSep,
+        ])
+            separator.set_width(pillStyle ? 1 : 8);
         this._cpuRamSep.visible = showSeparators && showCpu && showRam;
         this._swapSep.visible = showSeparators && showSwap && (showCpu || showRam);
         this._gpuSep.visible = showSeparators && showGpu && (showCpu || showRam || showSwap);

@@ -108,12 +108,16 @@ msgid "Compact Mode"
 msgstr "Modo compacto"
 
 #: prefs.js prefsLegacy.js
-msgid "Pill Style"
-msgstr "Estilo píldora"
+msgid "Compact Panel Style"
+msgstr "Estilo compacto del panel"
+
+#: extension.js
+msgid "Open Settings"
+msgstr "Abrir configuración"
 
 #: prefs.js prefsLegacy.js
-msgid "Show the panel indicators in a compact clean glass pill."
-msgstr "Muestra los indicadores del panel en una píldora compacta de vidrio."
+msgid "Show panel metrics in a glass pill with dividers and usage bars."
+msgstr "Muestra las métricas del panel en una píldora de vidrio con separadores y barras de uso."
 
 #: prefs.js prefsLegacy.js
 msgid "Widget Size"

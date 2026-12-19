@@ -109,13 +109,13 @@ export default class SysMonPreferences extends ExtensionPreferences {
 
         const compactRow = new Adw.SwitchRow({
             title: _('Compact Mode'),
-            subtitle: _('Remove panel separators and reduce popup spacing.'),
+            subtitle: _('Reduce popup spacing and condense the pill panel to icons and values.'),
         });
         settings.bind('compact-mode', compactRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         appearanceGroup.add(compactRow);
         const pillStyleRow = new Adw.SwitchRow({
-            title: _('Pill Style'),
-            subtitle: _('Show the panel indicators in a compact clean glass pill.'),
+            title: _('Compact Panel Style'),
+            subtitle: _('Show panel metrics in a glass pill with dividers and usage bars.'),
         });
         settings.bind('pill-style', pillStyleRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         appearanceGroup.add(pillStyleRow);
