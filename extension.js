@@ -4,9 +4,9 @@ import Gio from 'gi://Gio';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
+import Pango from 'gi://Pango';
 
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
-import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import {Extension, gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
@@ -103,6 +103,7 @@ async function getMemInfo() {
 }
 
 let _diskError = null;
+let _prevDiskIo = null;
 async function getDiskInfo() {
     try {
         const info = await Gio.File.new_for_path('/').query_filesystem_info_async(
@@ -118,10 +119,30 @@ async function getDiskInfo() {
         _diskError = null;
         const usedBytes = Math.max(0, totalBytes - freeBytes);
         const bytesPerGiB = 1024 ** 3;
+        const statsRaw = await readFileAsync('/proc/diskstats');
+        let sectorsRead = 0;
+        let sectorsWritten = 0;
+        if (statsRaw) {
+            for (const line of statsRaw.trim().split('\n')) {
+                const fields = line.trim().split(/\s+/);
+                const name = fields[2] ?? '';
+                if (!/^(sd[a-z]+|vd[a-z]+|xvd[a-z]+|hd[a-z]+|nvme\d+n\d+|mmcblk\d+)$/.test(name))
+                    continue;
+                sectorsRead += Number(fields[5]) || 0;
+                sectorsWritten += Number(fields[9]) || 0;
+            }
+        }
+        const now = Date.now();
+        const elapsed = _prevDiskIo ? (now - _prevDiskIo.time) / 1000 : 0;
+        const readKBs = elapsed > 0 ? Math.max(0, Math.round((sectorsRead - _prevDiskIo.read) * 0.5 / elapsed)) : 0;
+        const writeKBs = elapsed > 0 ? Math.max(0, Math.round((sectorsWritten - _prevDiskIo.written) * 0.5 / elapsed)) : 0;
+        _prevDiskIo = {read: sectorsRead, written: sectorsWritten, time: now};
         return {
             diskPct: Math.round(usedBytes / totalBytes * 100),
             diskUsedGiB: usedBytes / bytesPerGiB,
             diskTotalGiB: totalBytes / bytesPerGiB,
+            readKBs,
+            writeKBs,
         };
     } catch (error) {
         const message = String(error);
@@ -171,6 +192,41 @@ async function getNetSpeed(iface = null) {
     return {
         upKB: Math.max(0, upKB),
         downKB: Math.max(0, downKB),
+    };
+}
+
+async function getSystemInfo() {
+    const [osRaw, uptimeRaw, kernelRaw] = await Promise.all([
+        readFileAsync('/etc/os-release'),
+        readFileAsync('/proc/uptime'),
+        readFileAsync('/proc/sys/kernel/osrelease'),
+    ]);
+
+    let osName = 'Linux';
+    if (osRaw) {
+        const pretty = osRaw.match(/^PRETTY_NAME=(.*)$/m);
+        if (pretty)
+            osName = pretty[1].replace(/^["']|["']$/g, '');
+    }
+
+    let uptime = '—';
+    if (uptimeRaw) {
+        const seconds = Math.floor(parseFloat(uptimeRaw.split(/\s+/)[0]) || 0);
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor((seconds % 86400) / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        uptime = days > 0
+            ? _f(_('%s d %s h'), days, hours)
+            : hours > 0
+                ? _f(_('%s h %s m'), hours, minutes)
+                : _f(_('%s m'), minutes);
+    }
+
+    return {
+        osName,
+        kernel: kernelRaw?.trim() || '—',
+        uptime,
+        hostname: GLib.get_host_name()?.trim() || '—',
     };
 }
 
@@ -488,11 +544,13 @@ function makePanelIcon(ext, iconName, colorClass) {
         const file = Gio.File.new_for_path(
             GLib.build_filenamev([ext.path, 'icons', `${iconName}-symbolic.svg`])
         );
-        icon.gicon = new Gio.FileIcon({file});
-    } else {
-        icon.icon_name = 'utilities-system-monitor-symbolic';
+        if (file.query_exists(null)) {
+            icon.gicon = new Gio.FileIcon({file});
+            return icon;
+        }
     }
 
+    icon.icon_name = THEME_ICON_FALLBACK[iconName] ?? 'computer-symbolic';
     return icon;
 }
 
@@ -509,10 +567,12 @@ function makeDropdownIcon(ext) {
         )
         : null;
 
-    if (file && file.query_exists(null))
+    if (file && file.query_exists(null)) {
         icon.gicon = new Gio.FileIcon({file});
-    else
-        icon.icon_name = 'pan-down-symbolic';
+        return icon;
+    }
+
+    icon.icon_name = 'computer-symbolic';
 
     return icon;
 }
@@ -524,15 +584,18 @@ const METRIC_THEMES = {
     ram: {color: '#a78bfa', icon: 'ram', tone: 'ram'},
     swap: {color: '#facc15', icon: 'swap', tone: 'swap'},
     gpu: {color: '#c084fc', icon: 'gpu', tone: 'gpu'},
-    disk: {color: '#2dd4bf', icon: 'disk', tone: 'disk'},
+    disk: {color: '#facc15', icon: 'disk', tone: 'disk'},
 };
 
 const THEME_ICON_FALLBACK = {
-    cpu: 'processor-symbolic',
-    ram: 'memory-symbolic',
-    swap: 'media-swap-symbolic',
+    cpu: 'computer-symbolic',
+    ram: 'computer-symbolic',
+    swap: 'drive-harddisk-symbolic',
     gpu: 'video-display-symbolic',
     disk: 'drive-harddisk-symbolic',
+    network: 'network-wired-symbolic',
+    uptime: 'preferences-system-time-symbolic',
+    'monitor-activity': 'computer-symbolic',
     upload: 'go-up-symbolic',
     download: 'go-down-symbolic',
 };
@@ -563,8 +626,8 @@ function makeIconBadge(ext, iconName, tone, size = 'metric') {
             loaded = true;
         }
     }
-    if (!loaded && iconName && THEME_ICON_FALLBACK[iconName])
-        icon.icon_name = THEME_ICON_FALLBACK[iconName];
+    if (!loaded)
+        icon.icon_name = THEME_ICON_FALLBACK[iconName] ?? 'computer-symbolic';
 
     wrap.add_child(icon);
     return wrap;
@@ -587,11 +650,52 @@ function pushChartHistory(canvas, value) {
     canvas.queue_repaint?.();
 }
 
+function makeRingGauge(color, size = 72) {
+    const canvas = new St.DrawingArea({
+        width: size,
+        height: size,
+        x_align: Clutter.ActorAlign.CENTER,
+        y_align: Clutter.ActorAlign.CENTER,
+        x_expand: true,
+        y_expand: true,
+    });
+    canvas._value = 0;
+    canvas._color = color;
+    canvas._ringSize = size;
+    canvas.connect('repaint', area => {
+        const cr = area.get_context();
+        const width = area.get_width() || canvas._ringSize;
+        const height = area.get_height() || canvas._ringSize;
+        const cx = width / 2;
+        const cy = height / 2;
+        const lineWidth = Math.max(4, Math.min(7, Math.min(width, height) / 8));
+        const radius = Math.max(4, Math.min(width, height) / 2 - lineWidth / 2 - 2);
+        const pct = Math.max(0, Math.min(100, canvas._value));
+        const start = -Math.PI / 2;
+
+        cr.setLineWidth(lineWidth);
+        cr.arc(cx, cy, radius, 0, Math.PI * 2);
+        cr.setSourceRGBA(1, 1, 1, 0.10);
+        cr.stroke();
+
+        cr.arc(cx, cy, radius, start, start + Math.PI * 2 * pct / 100);
+        const [r, g, b] = rgbaFromHex(canvas._color);
+        cr.setSourceRGBA(r, g, b, 1);
+        cr.setLineWidth(lineWidth);
+        cr.setLineCap(1);
+        cr.stroke();
+        cr.$dispose();
+    });
+    return canvas;
+}
+
 function makeSparkline(color, width = 108, height = 30) {
     const canvas = new St.DrawingArea({
-        width,
-        height,
-        x_align: Clutter.ActorAlign.END,
+        x_expand: true,
+        y_expand: true,
+        x_align: Clutter.ActorAlign.FILL,
+        y_align: Clutter.ActorAlign.FILL,
+        style_class: 'sysmon-sparkline',
     });
     canvas._history = [];
     canvas._color = color;
@@ -602,23 +706,31 @@ function makeSparkline(color, width = 108, height = 30) {
         const cr = area.get_context();
         const history = canvas._history;
         const chartWidth = area.get_width() || canvas._chartWidth;
-        const chartHeight = canvas._chartHeight;
+        const chartHeight = area.get_height() || canvas._chartHeight;
         if (history.length < 2) {
             cr.$dispose();
             return;
         }
 
-        const max = Math.max(...history, 1);
-        const offset = canvas._maxPoints - history.length;
-        const step = chartWidth / (canvas._maxPoints - 1);
+        const step = chartWidth / Math.max(1, history.length - 1);
         const [r, g, b] = rgbaFromHex(canvas._color);
 
-        cr.moveTo(offset * step, chartHeight - (history[0] / max) * (chartHeight - 6) - 3);
+        const xAt = index => index * step;
+        const yAt = index => chartHeight - (history[index] / 100) * (chartHeight - 6) - 3;
+
+        cr.moveTo(xAt(0), chartHeight - 3);
+        cr.lineTo(xAt(0), yAt(0));
         for (let i = 1; i < history.length; i++) {
-            const x = (offset + i) * step;
-            const y = chartHeight - (history[i] / max) * (chartHeight - 6) - 3;
-            cr.lineTo(x, y);
+            cr.lineTo(xAt(i), yAt(i));
         }
+        cr.lineTo(xAt(history.length - 1), chartHeight - 3);
+        cr.closePath();
+        cr.setSourceRGBA(r, g, b, 0.16);
+        cr.fill();
+
+        cr.moveTo(xAt(0), yAt(0));
+        for (let i = 1; i < history.length; i++)
+            cr.lineTo(xAt(i), yAt(i));
         cr.setSourceRGBA(r, g, b, 0.92);
         cr.setLineWidth(1.6);
         cr.stroke();
@@ -628,7 +740,7 @@ function makeSparkline(color, width = 108, height = 30) {
 }
 
 function makeWaveChart(color, height = 52) {
-    const canvas = new St.DrawingArea({height, x_expand: true});
+    const canvas = new St.DrawingArea({height, x_expand: true, style_class: 'sysmon-wave-chart'});
     canvas._history = [];
     canvas._color = color;
     canvas._chartHeight = height;
@@ -644,28 +756,17 @@ function makeWaveChart(color, height = 52) {
         }
 
         const max = Math.max(...history, 1);
-        const offset = canvas._maxPoints - history.length;
-        const step = width / (canvas._maxPoints - 1);
+        const step = width / Math.max(1, history.length);
         const [r, g, b] = rgbaFromHex(canvas._color);
 
-        const yAt = index => chartHeight - (history[index] / max) * (chartHeight - 10) - 5;
-        const xAt = index => (offset + index) * step;
-
-        cr.moveTo(xAt(0), chartHeight);
-        cr.lineTo(xAt(0), yAt(0));
-        for (let i = 1; i < history.length; i++)
-            cr.lineTo(xAt(i), yAt(i));
-        cr.lineTo(xAt(history.length - 1), chartHeight);
-        cr.closePath();
-        cr.setSourceRGBA(r, g, b, 0.28);
+        const xAt = index => index * step;
+        const barWidth = Math.max(2, step * 0.6);
+        cr.setSourceRGBA(r, g, b, 0.8);
+        for (let i = 0; i < history.length; i++) {
+            const barHeight = Math.max(2, history[i] / max * (chartHeight - 4));
+            cr.rectangle(xAt(i), chartHeight - barHeight, barWidth, barHeight);
+        }
         cr.fill();
-
-        cr.moveTo(xAt(0), yAt(0));
-        for (let i = 1; i < history.length; i++)
-            cr.lineTo(xAt(i), yAt(i));
-        cr.setSourceRGBA(r, g, b, 0.88);
-        cr.setLineWidth(1.5);
-        cr.stroke();
         cr.$dispose();
     });
     return canvas;
@@ -676,12 +777,13 @@ function makeCpuTimeline(color, height = 170) {
     canvas._history = [];
     canvas._color = color;
     canvas._chartHeight = height;
-    canvas._maxPoints = CHART_POINTS;
+    canvas._maxPoints = 3600;
+    canvas._rangeSeconds = 60;
     canvas.connect('repaint', area => {
         const cr = area.get_context();
         const width = area.get_width();
         const chartHeight = canvas._chartHeight;
-        const left = 38;
+        const left = 8;
         const right = 8;
         const top = 8;
         const bottom = 8;
@@ -697,12 +799,12 @@ function makeCpuTimeline(color, height = 170) {
             cr.stroke();
         }
 
-        const history = canvas._history;
+        const sampleInterval = Math.max(1, canvas._sampleInterval ?? 1);
+        const history = canvas._history.slice(-Math.ceil(canvas._rangeSeconds / sampleInterval));
         if (history.length > 1 && plotWidth > 0 && plotHeight > 0) {
-            const offset = canvas._maxPoints - history.length;
-            const step = plotWidth / (canvas._maxPoints - 1);
+            const step = plotWidth / (history.length - 1);
             const [r, g, b] = rgbaFromHex(canvas._color);
-            const xAt = index => left + (offset + index) * step;
+            const xAt = index => left + index * step;
             const yAt = index => top + plotHeight * (1 - history[index] / 100);
 
             cr.moveTo(xAt(0), chartHeight - bottom);
@@ -718,8 +820,11 @@ function makeCpuTimeline(color, height = 170) {
             for (let i = 1; i < history.length; i++)
                 cr.lineTo(xAt(i), yAt(i));
             cr.setSourceRGBA(r, g, b, 0.95);
-            cr.setLineWidth(2);
+            cr.setLineWidth(2.4);
             cr.stroke();
+            cr.arc(xAt(history.length - 1), yAt(history.length - 1), 3, 0, Math.PI * 2);
+            cr.setSourceRGBA(r, g, b, 1);
+            cr.fill();
         }
         cr.$dispose();
     });
@@ -766,14 +871,30 @@ class Indicator extends PanelMenu.Button {
             'popup-show-swap',
             'popup-show-disk',
             'popup-show-network',
+            'theme',
+            'accent-color',
+            'network-units',
+            'temperature-unit',
         ].map(key => this._settings.connect(`changed::${key}`, () => {
             if (key === 'compact-mode')
                 this._syncCompactMode();
+            if (key === 'theme')
+                this._syncTheme();
             if (this._lastData)
                 this.update(this._lastData);
             else
                 this._syncVisibility();
         }));
+        this._interfaceSettings = null;
+        this._interfaceChangedId = 0;
+        if (this._settings.get_string('theme') === 'auto') {
+            try {
+                this._interfaceSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+                this._interfaceChangedId = this._interfaceSettings.connect('changed::color-scheme', () => this._syncTheme());
+            } catch {
+                this._interfaceSettings = null;
+            }
+        }
         this.connect('button-press-event', (_actor, event) => {
             if (event.get_button() === 3 &&
                 this._settings.get_boolean('open-preferences-on-right-click')) {
@@ -787,14 +908,15 @@ class Indicator extends PanelMenu.Button {
             style_class: 'sysmon-panel-box',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this.add_style_class_name('sysmon-panel-indicator');
 
-        this._cpuGroup = this._makePanelMetric('cpu', '0%', 'color-normal');
-        this._gpuGroup = this._makePanelMetric('gpu', '0%', 'color-normal');
-        this._ramGroup = this._makePanelMetric('ram', '0%', 'color-normal');
-        this._swapGroup = this._makePanelMetric('swap', '0%', 'color-normal');
-        this._diskGroup = this._makePanelMetric('disk', '0%', 'color-normal');
-        this._upGroup = this._makePanelMetric('upload', '0KB/s', 'color-up');
-        this._downGroup = this._makePanelMetric('download', '0KB/s', 'color-down');
+        this._cpuGroup = this._makePanelMetric('cpu', '0%', 'color-normal', 34);
+        this._gpuGroup = this._makePanelMetric('gpu', '0%', 'color-normal', 34);
+        this._ramGroup = this._makePanelMetric('ram', '0%', 'color-normal', 34);
+        this._swapGroup = this._makePanelMetric('swap', '0%', 'color-normal', 34);
+        this._diskGroup = this._makePanelMetric('disk', '0%', 'color-normal', 34);
+        this._upGroup = this._makePanelMetric('upload', '0KB/s', 'color-up', 52);
+        this._downGroup = this._makePanelMetric('download', '0KB/s', 'color-down', 52);
 
         const sep = () => {
             const label = new St.Label({
@@ -834,9 +956,114 @@ class Indicator extends PanelMenu.Button {
 
         this._buildPopup();
         this.menu.actor.add_style_class_name('sysmon-popup-menu');
-        this.menu.actor.set_width(1040);
+        this.menu.box.add_style_class_name('sysmon-popup-surface');
+        this._monitorChangedId = Main.layoutManager.connect('monitors-changed', () => this._syncPopupLayout());
+        this._syncTheme();
+        this._syncPopupLayout();
         this._syncCompactMode();
         this._syncVisibility();
+    }
+
+    _syncTheme() {
+        let theme = this._settings.get_string('theme');
+        if (theme === 'auto') {
+            try {
+                if (!this._interfaceSettings) {
+                    this._interfaceSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+                    this._interfaceChangedId = this._interfaceSettings.connect(
+                        'changed::color-scheme', () => this._syncTheme()
+                    );
+                }
+                const colorScheme = this._interfaceSettings.get_string('color-scheme');
+                theme = colorScheme === 'prefer-light' ? 'light' : 'dark';
+            } catch {
+                theme = 'dark';
+            }
+        } else if (this._interfaceSettings) {
+            if (this._interfaceChangedId)
+                this._interfaceSettings.disconnect(this._interfaceChangedId);
+            this._interfaceChangedId = 0;
+            this._interfaceSettings = null;
+        }
+
+        this.menu.actor.remove_style_class_name('sysmon-theme-dark');
+        this.menu.actor.remove_style_class_name('sysmon-theme-light');
+        this.menu.actor.add_style_class_name(`sysmon-theme-${theme}`);
+        this.menu.actor.add_style_class_name('sysmon-glass');
+    }
+
+    _syncPopupLayout() {
+        const monitorIndex = this.get_monitor?.();
+        const monitors = Main.layoutManager.monitors;
+        const monitor = Number.isInteger(monitorIndex) &&
+            monitorIndex >= 0 && monitorIndex < monitors.length
+            ? monitors[monitorIndex]
+            : Main.layoutManager.primaryMonitor;
+        const availableWidth = Math.max(1, (monitor?.width ?? 800) - 24);
+        const width = Math.min(520, availableWidth);
+        this.menu.actor.set_width(width);
+        const stacked = width < 420;
+        for (const row of [...this._dashboardRows, this._middleRow, this._bottomRow]) {
+            if (row) {
+                row.layout_manager.set_orientation(stacked
+                    ? Clutter.Orientation.VERTICAL
+                    : Clutter.Orientation.HORIZONTAL);
+                row.layout_manager.homogeneous = !stacked;
+            }
+        }
+
+        const monitorTop = monitor?.y ?? 0;
+        const monitorBottom = monitorTop + (monitor?.height ?? 800);
+        let panelY = monitorTop;
+        let panelHeight = 0;
+        try {
+            [, panelY] = Main.panel.actor.get_transformed_position();
+            panelHeight = Main.panel.actor.get_height();
+        } catch {
+            // Use the monitor bounds until the panel has an allocation.
+        }
+        const belowPanel = monitorBottom - panelY - panelHeight - 56;
+        const abovePanel = panelY - monitorTop - 56;
+        const positionHeight = Math.max(1, Math.max(belowPanel, abovePanel));
+        const popupHeightLimit = Math.round((monitor?.height ?? 800) * 0.82);
+        // Leave room for the popup surface border and padding around its content.
+        const availableHeight = Math.max(1, Math.min(positionHeight, popupHeightLimit) - 10);
+        const naturalHeight = this._dashboard.get_preferred_height(Math.max(1, width - 12))[1];
+        this._heightCompact = naturalHeight > availableHeight;
+        if (this._heightCompact)
+            this.menu.actor.add_style_class_name('sysmon-height-compact');
+        else
+            this.menu.actor.remove_style_class_name('sysmon-height-compact');
+
+        const compact = this._settings.get_boolean('compact-mode') || this._heightCompact;
+        const netChartHeight = compact ? 12 : 16;
+        this._netChart._chartHeight = netChartHeight;
+        this._netChart.set_height(netChartHeight);
+        this._netChart.queue_repaint();
+        for (const card of [this._cpuItem, this._ramItem]) {
+            if (card.sparkline) {
+                card.sparkline._chartHeight = compact ? 14 : 18;
+                card.sparkline.queue_repaint();
+            }
+        }
+        this._cpuChart._chartHeight = compact ? 34 : 42;
+        this._cpuChart.set_height(this._cpuChart._chartHeight);
+        this._cpuChart.queue_repaint();
+
+        const fittedHeight = this._dashboard.get_preferred_height(Math.max(1, width - 12))[1];
+        const needsScroll = fittedHeight > availableHeight;
+        if (needsScroll) {
+            if (this._popupScroll.get_child() !== this._dashboard) {
+                this.menu.box.remove_child(this._dashboard);
+                this._popupScroll.set_child(this._dashboard);
+                this.menu.box.add_child(this._popupScroll);
+            }
+            this._popupScroll.set_height(availableHeight);
+        } else if (this._popupScroll.get_child() === this._dashboard) {
+            this._popupScroll.set_child(null);
+            this.menu.box.remove_child(this._popupScroll);
+            this.menu.box.add_child(this._dashboard);
+        }
     }
 
     _syncCompactMode() {
@@ -847,127 +1074,122 @@ class Indicator extends PanelMenu.Button {
             else
                 actor.remove_style_class_name('sysmon-compact');
         }
-        this.menu.actor.set_width(compact ? 880 : 1040);
+        this._syncPopupLayout();
         this._chevron.visible = !compact;
-
-        for (const card of [this._upCard, this._downCard]) {
-            const height = compact ? 24 : 36;
-            card.wave._chartHeight = height;
-            card.wave.set_height(height);
-            card.wave.queue_repaint();
-        }
-
-        for (const card of [this._cpuItem, this._gpuItem, this._ramItem, this._swapItem, this._diskItem]) {
-            const width = compact ? 120 : 180;
-            const height = compact ? 22 : 32;
-            card.sparkline._chartWidth = width;
-            card.sparkline._chartHeight = height;
-            card.sparkline.set_size(width, height);
-            card.sparkline.queue_repaint();
-        }
-        this._cpuChart._chartHeight = compact ? 130 : 170;
-        this._cpuChart.set_height(this._cpuChart._chartHeight);
-        this._cpuChart.queue_repaint();
     }
 
     _buildPopup() {
-        const titleItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            style_class: 'sysmon-popup-item',
-        });
-        const header = new St.BoxLayout({
-            style_class: 'sysmon-popup-header',
+        // Use one layout root directly in GNOME's popup content box. Keeping
+        // section rows as St layouts avoids a menu-item wrapper per section.
+        this._dashboard = new St.BoxLayout({
+            ...boxLayoutDirection(true),
             x_expand: true,
+            style_class: 'sysmon-dashboard-root',
         });
+        this._popupScroll = new St.ScrollView({
+            style_class: 'sysmon-popup-scroll',
+            x_expand: true,
+            hscrollbar_policy: St.PolicyType.NEVER,
+            vscrollbar_policy: St.PolicyType.AUTOMATIC,
+            overlay_scrollbars: true,
+        });
+
+        const header = new St.BoxLayout({style_class: 'sysmon-popup-header', x_expand: true});
+        const headerIcon = makeDropdownIcon(this._ext);
+        headerIcon.set_style_class_name('sysmon-header-logo');
+        header.add_child(headerIcon);
+
         const heading = new St.BoxLayout({
             ...boxLayoutDirection(true),
             style_class: 'sysmon-popup-heading',
             x_expand: true,
         });
-        heading.add_child(new St.Label({
-            text: _('System Monitor'),
-            style_class: 'sysmon-popup-title',
-        }));
-        heading.add_child(new St.Label({
-            text: _('Live resource usage'),
-            style_class: 'sysmon-popup-subtitle',
-        }));
+        heading.add_child(new St.Label({text: _('System Monitor'), style_class: 'sysmon-popup-title'}));
+        heading.add_child(new St.Label({text: _('Live resource usage'), style_class: 'sysmon-popup-subtitle'}));
         header.add_child(heading);
 
-        const liveStatus = new St.Label({
+        this._gpuBadge = new St.BoxLayout({
+            ...boxLayoutDirection(false),
+            style_class: 'sysmon-gpu-badge',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        this._gpuBadge.add_child(makeIconBadge(this._ext, 'gpu', 'gpu', 'network'));
+        this._gpuBadge.add_child(new St.Label({text: 'GPU', style_class: 'sysmon-gpu-label'}));
+        this._gpuBadgeValue = new St.Label({text: '—%', style_class: 'sysmon-gpu-value tone-gpu'});
+        this._gpuBadge.add_child(this._gpuBadgeValue);
+        header.add_child(this._gpuBadge);
+
+        header.add_child(new St.Widget({style_class: 'sysmon-live-dot', y_align: Clutter.ActorAlign.CENTER}));
+        header.add_child(new St.Label({
             text: _('Live'),
             style_class: 'sysmon-live-status',
             y_align: Clutter.ActorAlign.CENTER,
-        });
-        header.add_child(liveStatus);
-
-        const refreshBtn = new St.Button({
-            style_class: 'sysmon-header-btn',
-            accessible_name: _('Refresh now'),
-            child: new St.Icon({icon_name: 'view-refresh-symbolic', style_class: 'sysmon-header-icon'}),
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        refreshBtn.connect('clicked', () => this._ext._tick());
-        header.add_child(refreshBtn);
-
-        const prefsBtn = new St.Button({
-            style_class: 'sysmon-header-btn',
-            accessible_name: _('Open Preferences'),
-            child: new St.Icon({icon_name: 'preferences-system-symbolic', style_class: 'sysmon-header-icon'}),
-            y_align: Clutter.ActorAlign.CENTER,
-        });
-        prefsBtn.connect('clicked', () => this._ext.openPreferences?.());
-        header.add_child(prefsBtn);
-
-        titleItem.add_child(header);
-        this.menu.addMenuItem(titleItem);
+        }));
+        this._dashboard.add_child(header);
 
         this._cpuItem = this._makeMetricCard('cpu', 'CPU', _('Processor load'), true);
-        this._gpuItem = this._makeMetricCard('gpu', 'GPU', _('Graphics load'));
         this._ramItem = this._makeMetricCard('ram', 'RAM', _('Memory in use'));
-        this._swapItem = this._makeMetricCard('swap', 'Swap', _('Swap in use'));
         this._diskItem = this._makeMetricCard('disk', _('Disk'), _('Filesystem usage'));
-        const netItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            style_class: 'sysmon-popup-item',
+        this._cpuItem.detailLbl.visible = false;
+
+        const netCard = new St.BoxLayout({
+            ...boxLayoutDirection(true),
+            x_expand: true,
+            style_class: 'sysmon-network-card',
         });
-        const netGrid = new St.BoxLayout({style_class: 'sysmon-net-grid', x_expand: true});
+        const netHeading = new St.BoxLayout({...boxLayoutDirection(false), style_class: 'sysmon-net-top'});
+        netHeading.add_child(makeIconBadge(this._ext, 'network', 'down', 'network'));
+        netHeading.add_child(new St.Label({text: _('Network'), style_class: 'sysmon-net-label'}));
+        netCard.add_child(netHeading);
 
-        this._upCard = this._makeNetCard(_('Upload'), 'upload', '#34d399', 'up');
-        this._downCard = this._makeNetCard(_('Download'), 'download', '#60a5fa', 'down');
+        const netRates = new St.BoxLayout({
+            ...boxLayoutDirection(true),
+            x_expand: true,
+            style_class: 'sysmon-net-rates',
+        });
+        const makeRateRow = (label, icon, tone) => {
+            const row = new St.BoxLayout({...boxLayoutDirection(false), style_class: 'sysmon-net-value-row'});
+            row.add_child(new St.Icon({icon_name: icon, style_class: `sysmon-net-arrow tone-${tone}`}));
+            row.add_child(new St.Label({text: label, style_class: 'sysmon-net-direction'}));
+            const val = new St.Label({text: '0', style_class: `sysmon-net-value tone-${tone}`});
+            const unit = new St.Label({text: 'KB/s', style_class: 'sysmon-net-unit'});
+            row.add_child(val);
+            row.add_child(unit);
+            netRates.add_child(row);
+            return {val, unit};
+        };
+        this._upCard = makeRateRow(_('Upload'), 'go-up-symbolic', 'up');
+        this._downCard = makeRateRow(_('Download'), 'go-down-symbolic', 'down');
+        netCard.add_child(netRates);
+        this._netChart = makeWaveChart('#38bdf8', 30);
+        netCard.add_child(this._netChart);
+        this._netItem = netCard;
 
-        netGrid.add_child(this._upCard.box);
-        netGrid.add_child(this._downCard.box);
-        netItem.add_child(netGrid);
-        this._netItem = netItem;
-
-        const addDashboardRow = children => {
-            const item = new PopupMenu.PopupBaseMenuItem({
-                reactive: false,
-                style_class: 'sysmon-dashboard-row-item',
-            });
+        const addDashboardRow = className => {
             const row = new St.BoxLayout({
                 ...boxLayoutDirection(false),
                 x_expand: true,
-                style_class: 'sysmon-dashboard-row',
+                style_class: className,
             });
-            for (const child of children) {
-                child.x_expand = true;
-                row.add_child(child);
-            }
-            item.add_child(row);
-            this.menu.addMenuItem(item);
-            this._dashboardRows.push({item, children});
+            this._dashboard.add_child(row);
+            this._dashboardRows.push(row);
+            return row;
         };
         this._dashboardRows = [];
-        addDashboardRow([this._cpuItem.item, this._ramItem.item]);
-        addDashboardRow([this._gpuItem.item, this._diskItem.item]);
-        addDashboardRow([this._swapItem.item, this._netItem]);
+        const metricRow = addDashboardRow('sysmon-dashboard-row');
+        metricRow.add_child(this._cpuItem.item);
+        metricRow.add_child(this._ramItem.item);
+        const trafficRow = addDashboardRow('sysmon-dashboard-row');
+        trafficRow.add_child(this._diskItem.item);
+        trafficRow.add_child(this._netItem);
 
-        const chartItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            style_class: 'sysmon-popup-item',
+        const middleRow = new St.BoxLayout({
+            ...boxLayoutDirection(false),
+            x_expand: true,
+            style_class: 'sysmon-middle-row',
         });
+        this._middleRow = middleRow;
         const chartPanel = new St.BoxLayout({
             ...boxLayoutDirection(true),
             x_expand: true,
@@ -980,44 +1202,171 @@ class Indicator extends PanelMenu.Button {
         const chartIcon = makeDropdownIcon(this._ext);
         chartIcon.set_style_class_name('sysmon-dashboard-chart-icon');
         chartHeading.add_child(chartIcon);
-        chartHeading.add_child(new St.Label({
-            text: _('CPU Usage'),
-            style_class: 'sysmon-dashboard-chart-title',
-        }));
-        chartPanel.add_child(chartHeading);
-        this._cpuChart = makeCpuTimeline('#34d399');
-        chartPanel.add_child(this._cpuChart);
-        chartItem.add_child(chartPanel);
-        this.menu.addMenuItem(chartItem);
-        this._cpuChartItem = chartItem;
-    }
+        chartHeading.add_child(new St.Label({text: _('CPU Usage'), style_class: 'sysmon-dashboard-chart-title'}));
+        this._cpuChartValue = new St.Label({text: '0%', style_class: 'sysmon-chart-current-value'});
+        chartHeading.add_child(this._cpuChartValue);
 
-    _addPopupSection(title) {
-        const item = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            style_class: 'sysmon-popup-section-item',
+        const timeRange = new St.BoxLayout({
+            ...boxLayoutDirection(false),
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            style_class: 'sysmon-chart-ranges',
         });
-        item.add_child(new St.Label({
-            text: title,
-            style_class: 'sysmon-popup-section',
-        }));
-        this.menu.addMenuItem(item);
+        for (const range of ['1m', '5m', '15m', '1h']) {
+            const button = new St.Button({
+                label: range,
+                style_class: `sysmon-chart-range${range === '1m' ? ' active' : ''}`,
+                can_focus: true,
+                accessible_name: _f(_('Show CPU history for %s'), range),
+            });
+            button.connect('clicked', () => {
+                for (const child of timeRange.get_children())
+                    child.remove_style_class_name('active');
+                button.add_style_class_name('active');
+                this._cpuChart._rangeSeconds = {'1m': 60, '5m': 300, '15m': 900, '1h': 3600}[range];
+                this._cpuChart.queue_repaint();
+            });
+            timeRange.add_child(button);
+        }
+        chartHeading.add_child(timeRange);
+        chartPanel.add_child(chartHeading);
+
+        this._cpuChart = makeCpuTimeline('#34d399');
+        const chartContent = new St.BoxLayout({
+            ...boxLayoutDirection(false),
+            x_expand: true,
+            y_expand: true,
+            style_class: 'sysmon-chart-content',
+        });
+        const axis = new St.BoxLayout({
+            ...boxLayoutDirection(true),
+            y_expand: true,
+            style_class: 'sysmon-chart-axis',
+        });
+        for (const [index, label] of ['100%', '50%', '0%'].entries())
+            axis.add_child(new St.Label({
+                text: label,
+                x_align: Clutter.ActorAlign.END,
+                y_align: index === 0
+                    ? Clutter.ActorAlign.START
+                    : index === 1
+                        ? Clutter.ActorAlign.CENTER
+                        : Clutter.ActorAlign.END,
+                y_expand: true,
+                style_class: 'sysmon-chart-axis-label',
+            }));
+        chartContent.add_child(axis);
+        chartContent.add_child(this._cpuChart);
+        chartPanel.add_child(chartContent);
+
+        const systemPanel = new St.BoxLayout({
+            ...boxLayoutDirection(true),
+            x_expand: true,
+            style_class: 'sysmon-system-panel',
+        });
+        systemPanel.add_child(new St.Label({text: _('System'), style_class: 'sysmon-bottom-title'}));
+        this._systemRows = {};
+        for (const [key, iconName, label] of [
+            ['os', 'computer-symbolic', _('OS')],
+            ['kernel', 'preferences-system-symbolic', _('Kernel')],
+            ['uptime', 'uptime', _('Uptime')],
+            ['hostname', 'avatar-default-symbolic', _('Hostname')],
+        ]) {
+            const row = new St.BoxLayout({...boxLayoutDirection(false), style_class: 'sysmon-system-row'});
+            const icon = new St.Icon({style_class: 'sysmon-system-icon'});
+            if (iconName === 'uptime' && this._ext.path) {
+                const uptimeFile = Gio.File.new_for_path(
+                    GLib.build_filenamev([this._ext.path, 'icons', 'uptime-symbolic.svg'])
+                );
+                if (uptimeFile.query_exists(null))
+                    icon.gicon = new Gio.FileIcon({file: uptimeFile});
+                else
+                    icon.icon_name = 'preferences-system-time-symbolic';
+            } else {
+                icon.icon_name = iconName;
+            }
+            row.add_child(icon);
+            row.add_child(new St.Label({text: label, style_class: 'sysmon-system-label'}));
+            const value = new St.Label({
+                text: '—',
+                style_class: 'sysmon-system-value',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.END,
+            });
+            value.clutter_text?.set_ellipsize(Pango.EllipsizeMode.END);
+            row.add_child(value);
+            systemPanel.add_child(row);
+            this._systemRows[key] = value;
+        }
+        middleRow.add_child(chartPanel);
+        middleRow.add_child(systemPanel);
+        this._dashboard.add_child(middleRow);
+        this._cpuChartItem = chartPanel;
+
+        const bottomRow = new St.BoxLayout({
+            ...boxLayoutDirection(false),
+            x_expand: true,
+            style_class: 'sysmon-bottom-row',
+        });
+        this._bottomRow = bottomRow;
+        const memoryPanel = new St.BoxLayout({
+            ...boxLayoutDirection(true),
+            x_expand: true,
+            style_class: 'sysmon-usage-panel sysmon-memory-panel',
+        });
+        const storagePanel = new St.BoxLayout({
+            ...boxLayoutDirection(true),
+            x_expand: true,
+            style_class: 'sysmon-usage-panel sysmon-storage-panel',
+        });
+        this._memoryPanel = memoryPanel;
+        this._storagePanel = storagePanel;
+        memoryPanel.add_child(new St.Label({text: _('Memory'), style_class: 'sysmon-bottom-title'}));
+        storagePanel.add_child(new St.Label({text: _('Storage'), style_class: 'sysmon-bottom-title'}));
+        this._storageRows = {};
+        for (const [key, label, tone, panel] of [
+            ['ram', _('RAM'), 'ram', memoryPanel],
+            ['swap', _('Swap'), 'swap', memoryPanel],
+            ['disk', _('Disk'), 'disk', storagePanel],
+        ]) {
+            const row = new St.BoxLayout({...boxLayoutDirection(false), style_class: 'sysmon-storage-row'});
+            const name = new St.Label({text: label, style_class: 'sysmon-storage-name'});
+            const track = new St.BoxLayout({x_expand: true, style_class: 'sysmon-storage-track'});
+            const fill = new St.Widget({style_class: `sysmon-storage-fill sysmon-storage-${tone}`});
+            track.add_child(fill);
+            const value = new St.Label({text: '0%', style_class: 'sysmon-storage-value'});
+            row.add_child(name);
+            row.add_child(track);
+            row.add_child(value);
+            panel.add_child(row);
+            this._storageRows[key] = {row, track, fill, value, pct: 0};
+            track.connect('notify::width', () => {
+                fill.set_width(Math.round(track.get_width() * this._storageRows[key].pct / 100));
+            });
+        }
+        bottomRow.add_child(memoryPanel);
+        bottomRow.add_child(storagePanel);
+        this._dashboard.add_child(bottomRow);
+        this.menu.box.add_child(this._dashboard);
     }
 
     _makeMetricCard(metricId, title, detail, withTemp = false) {
         const theme = METRIC_THEMES[metricId];
-        const item = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            style_class: 'sysmon-popup-item',
-        });
         const card = new St.BoxLayout({
-            ...boxLayoutDirection(false),
+            ...boxLayoutDirection(true),
             x_expand: true,
             style_class: 'sysmon-metric-card',
         });
 
         const iconWrap = makeIconBadge(this._ext, theme.icon, theme.tone, 'metric');
 
+        const heading = new St.BoxLayout({
+            ...boxLayoutDirection(false),
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+            style_class: 'sysmon-metric-body',
+        });
+        heading.add_child(iconWrap);
         const body = new St.BoxLayout({
             ...boxLayoutDirection(true),
             x_expand: true,
@@ -1027,9 +1376,11 @@ class Indicator extends PanelMenu.Button {
         body.add_child(new St.Label({text: title, style_class: 'sysmon-metric-title'}));
         const detailLbl = new St.Label({text: detail, style_class: 'sysmon-metric-detail'});
         body.add_child(detailLbl);
+        heading.add_child(body);
 
         const rightCol = new St.BoxLayout({
-            ...boxLayoutDirection(true),
+            ...boxLayoutDirection(false),
+            x_expand: false,
             x_align: Clutter.ActorAlign.END,
             y_align: Clutter.ActorAlign.CENTER,
             style_class: 'sysmon-metric-side',
@@ -1046,8 +1397,9 @@ class Indicator extends PanelMenu.Button {
             tempLbl = new St.Label({
                 text: '—°C',
                 style_class: `sysmon-metric-temp tone-${theme.tone}`,
-                visible: false,
+                visible: true,
             });
+            tempLbl.set_width(52);
             stats.add_child(tempLbl);
         }
 
@@ -1055,24 +1407,58 @@ class Indicator extends PanelMenu.Button {
             text: '0%',
             style_class: `sysmon-metric-pct tone-${theme.tone}`,
         });
-        stats.add_child(pctLbl);
 
-        const sparkline = makeSparkline(theme.color);
-        rightCol.add_child(stats);
-        rightCol.add_child(sparkline);
+        let sparkline;
+        let ioLbl = null;
+        if (metricId === 'disk') {
+            const ringContainer = new St.Widget({
+                style_class: 'sysmon-disk-gauge',
+                layout_manager: new Clutter.BinLayout(),
+            });
+            sparkline = makeRingGauge(theme.color, 40);
+            ringContainer.add_child(sparkline);
+            pctLbl.set_style_class_name(`sysmon-disk-gauge-value tone-${theme.tone}`);
+            pctLbl.x_align = Clutter.ActorAlign.CENTER;
+            pctLbl.y_align = Clutter.ActorAlign.CENTER;
+            ringContainer.add_child(pctLbl);
 
-        card.add_child(iconWrap);
-        card.add_child(body);
-        card.add_child(rightCol);
-        item.add_child(card);
+            const gaugeDetails = new St.BoxLayout({
+                ...boxLayoutDirection(true),
+                x_expand: true,
+                y_align: Clutter.ActorAlign.START,
+                style_class: 'sysmon-disk-gauge-details',
+            });
+            detailLbl.x_align = Clutter.ActorAlign.START;
+            ioLbl = new St.Label({text: '', style_class: 'sysmon-metric-detail sysmon-disk-io'});
+            gaugeDetails.add_child(detailLbl);
+            gaugeDetails.add_child(ioLbl);
 
+            heading.add_child(ringContainer);
+            card.add_child(heading);
+            card.add_child(gaugeDetails);
+        } else {
+            pctLbl.set_width(42);
+            stats.add_child(pctLbl);
+            sparkline = makeSparkline(theme.color, 108, 32);
+            rightCol.add_child(stats);
+            const metricTop = new St.BoxLayout({
+                ...boxLayoutDirection(false),
+                x_expand: true,
+                style_class: 'sysmon-metric-top',
+            });
+            metricTop.add_child(heading);
+            metricTop.add_child(rightCol);
+            card.add_child(metricTop);
+            card.add_child(sparkline);
+        }
         return {
-            item,
+            item: card,
             iconWrap,
             detailLbl,
             pctLbl,
             tempLbl,
             sparkline,
+            ioLbl,
             accentColor: theme.color,
             tone: theme.tone,
         };
@@ -1092,8 +1478,8 @@ class Indicator extends PanelMenu.Button {
             ram: _('RAM'),
             swap: _('Swap'),
             disk: _('Disk'),
-            upload: _('Upload'),
-            download: _('Download'),
+            upload: _('UP'),
+            download: _('DOWN'),
         }[iconName];
         const label = new St.Label({
             text: labelText,
@@ -1115,48 +1501,19 @@ class Indicator extends PanelMenu.Button {
         return {box, icon, label, value};
     }
 
-    _makeNetCard(title, iconName, accentColor, tone) {
-        const box = new St.BoxLayout({
-            ...boxLayoutDirection(false),
-            x_expand: true,
-            style_class: 'sysmon-net-card',
-        });
-        const body = new St.BoxLayout({
-            ...boxLayoutDirection(true),
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-            style_class: 'sysmon-net-body',
-        });
-        const top = new St.BoxLayout({...boxLayoutDirection(false), style_class: 'sysmon-net-top'});
-        const iconWrap = makeIconBadge(this._ext, iconName, tone, 'net');
-        top.add_child(iconWrap);
-        top.add_child(new St.Label({text: title, style_class: 'sysmon-net-label'}));
-
-        const valRow = new St.BoxLayout({...boxLayoutDirection(false), style_class: 'sysmon-net-value-row'});
-        const val = new St.Label({text: '0', style_class: `sysmon-net-value tone-${tone}`});
-        const unit = new St.Label({text: 'KB/s', style_class: 'sysmon-net-unit'});
-        valRow.add_child(val);
-        valRow.add_child(unit);
-
-        const wave = makeWaveChart(accentColor);
-
-        body.add_child(top);
-        body.add_child(valRow);
-        box.add_child(body);
-        box.add_child(wave);
-        return {box, iconWrap, val, unit, wave, accentColor};
-    }
-
     update(data) {
         this._lastData = data;
-        const {cpu, cpuTemp, gpu, mem, net, disk} = data;
+        const {cpu, cpuTemp, gpu, mem, net, disk, system} = data;
         pushChartHistory(this._cpuChart, cpu);
+        this._cpuChartValue.set_text(`${Math.round(cpu)}%`);
+        this._cpuChart._sampleInterval = this._settings.get_int('refresh-interval');
         this._cpuChart._color = this._settings.get_boolean('monochrome-mode')
             ? getMonochromeColor()
             : '#34d399';
 
         this._cpuGroup.value.set_text(`${cpu}%`);
         this._gpuGroup.value.set_text(gpu === null ? '—' : `${gpu}%`);
+        this._gpuBadgeValue.set_text(gpu === null ? '—%' : `${gpu}%`);
         this._ramGroup.value.set_text(`${mem.ramPct}%`);
         this._swapGroup.value.set_text(`${mem.swapPct}%`);
         this._diskGroup.value.set_text(disk ? `${disk.diskPct}%` : '—');
@@ -1173,8 +1530,8 @@ class Indicator extends PanelMenu.Button {
             this._applyPanelStaticColor(this._diskGroup, 'color-monochrome');
 
         if (net) {
-            this._upGroup.value.set_text(_formatSpeed(net.upKB));
-            this._downGroup.value.set_text(_formatSpeed(net.downKB));
+            this._upGroup.value.set_text(_formatSpeed(net.upKB, this._settings));
+            this._downGroup.value.set_text(_formatSpeed(net.downKB, this._settings));
         }
 
         this._refreshMetricCard(this._cpuItem, cpu);
@@ -1182,39 +1539,52 @@ class Indicator extends PanelMenu.Button {
         this._refreshCpuTemp(cpuTemp);
         this._refreshMetricCard(this._ramItem, mem.ramPct);
         this._ramItem.detailLbl.set_text(`${_formatMemory(mem.ramUsedMB)} / ${_formatMemory(mem.ramTotalMB)}`);
-        this._refreshMetricCard(this._swapItem, mem.swapPct);
-        this._swapItem.detailLbl.set_text(mem.swapTotalMB > 0
-            ? `${_formatMemory(mem.swapUsedMB)} / ${_formatMemory(mem.swapTotalMB)}`
-            : _('No swap configured'));
         if (disk) {
             this._refreshMetricCard(this._diskItem, disk.diskPct);
             this._diskItem.detailLbl.set_text(
                 `${_formatDiskSpace(disk.diskUsedGiB)} / ${_formatDiskSpace(disk.diskTotalGiB)}`
             );
+            this._diskItem.ioLbl.set_text(`${_('Read')} ${_formatSpeed(disk.readKBs, this._settings)} · ${_('Write')} ${_formatSpeed(disk.writeKBs, this._settings)}`);
         } else {
             this._diskItem.pctLbl.set_text('—');
             this._diskItem.detailLbl.set_text(_('Disk monitoring unavailable'));
-        }
-
-        if (gpu !== null) {
-            this._refreshMetricCard(this._gpuItem, gpu);
-            this._gpuItem.detailLbl.set_text(_f(_('%s load'), _formatGpuType()));
-        } else {
-            this._gpuItem.pctLbl.set_text('—');
-            this._gpuItem.detailLbl.set_text(_gpuType === 'none'
-                ? _('No supported GPU found')
-                : _f(_('%s monitoring unavailable: %s'), _formatGpuType(), _gpuError?.split('\n')[0] || _('no reading')));
+            this._diskItem.ioLbl.set_text('');
         }
 
         if (net) {
-            const up = _splitSpeed(net.upKB);
-            const down = _splitSpeed(net.downKB);
+            const up = _splitSpeed(net.upKB, this._settings);
+            const down = _splitSpeed(net.downKB, this._settings);
             this._upCard.val.set_text(up.val);
             this._upCard.unit.set_text(up.unit);
             this._downCard.val.set_text(down.val);
             this._downCard.unit.set_text(down.unit);
-            this._refreshNetCard(this._upCard, net.upKB);
-            this._refreshNetCard(this._downCard, net.downKB);
+            this._refreshNetChart(net.upKB + net.downKB);
+        }
+
+        if (system) {
+            this._systemRows.os.set_text(system.osName);
+            this._systemRows.kernel.set_text(system.kernel);
+            this._systemRows.uptime.set_text(system.uptime);
+            this._systemRows.hostname.set_text(system.hostname);
+            for (const [key, value] of Object.entries({
+                os: system.osName,
+                kernel: system.kernel,
+                uptime: system.uptime,
+                hostname: system.hostname,
+            })) {
+                this._systemRows[key].set_tooltip_text?.(value);
+            }
+        }
+        const storageValues = {
+            ram: mem.ramPct,
+            swap: mem.swapPct,
+            disk: disk ? disk.diskPct : 0,
+        };
+        for (const [key, pct] of Object.entries(storageValues)) {
+            const row = this._storageRows[key];
+            row.value.set_text(`${pct}%`);
+            row.pct = Math.max(0, Math.min(100, pct));
+            row.fill.set_width(Math.round(row.track.get_width() * row.pct / 100));
         }
 
         this._syncVisibility();
@@ -1226,33 +1596,56 @@ class Indicator extends PanelMenu.Button {
         const toneClass = mono ? 'tone-mono' : `tone-${card.tone}`;
 
         card.pctLbl.set_text(`${pct}%`);
-        card.pctLbl.set_style_class_name(`sysmon-metric-pct ${toneClass}`);
+        if (card.sparkline._ringSize)
+            card.pctLbl.set_style_class_name(`sysmon-disk-gauge-value ${toneClass}`);
+        else
+            card.pctLbl.set_style_class_name(`sysmon-metric-pct ${toneClass}`);
         card.sparkline._color = color;
-        pushChartHistory(card.sparkline, pct);
+        if (card.sparkline._ringSize) {
+            card.sparkline._value = pct;
+            if (pct > 90)
+                card.sparkline._color = '#f87171';
+            else if (pct >= 70)
+                card.sparkline._color = '#fbbf24';
+            else
+                card.sparkline._color = mono ? getMonochromeColor() : '#34d3a3';
+            card.sparkline.queue_repaint();
+        } else {
+            pushChartHistory(card.sparkline, pct);
+        }
     }
 
-    _refreshNetCard(card, kb) {
+    _refreshNetChart(kb) {
         const mono = this._settings.get_boolean('monochrome-mode');
-        card.wave._color = mono ? getMonochromeColor() : card.accentColor;
-        pushChartHistory(card.wave, kb);
+        this._netChart._color = mono ? getMonochromeColor() : '#38bdf8';
+        pushChartHistory(this._netChart, kb);
     }
 
     _refreshCpuTemp(cpuTemp) {
         if (!this._cpuItem.tempLbl)
             return;
 
-        if (!this._settings.get_boolean('popup-show-thermal') ||
-            cpuTemp === null || cpuTemp === undefined) {
+        if (!this._settings.get_boolean('popup-show-thermal')) {
             this._cpuItem.tempLbl.visible = false;
             return;
         }
 
         const mono = this._settings.get_boolean('monochrome-mode');
-        const state = mono ? null : getTempThresholdState(cpuTemp);
-        this._cpuItem.tempLbl.set_text(`${cpuTemp}°C`);
+        const hasReading = cpuTemp !== null && cpuTemp !== undefined;
+        if (!hasReading) {
+            this._cpuItem.tempLbl.visible = false;
+            return;
+        }
+        const state = mono || !hasReading ? null : getTempThresholdState(cpuTemp);
+        const temperatureUnit = this._settings.get_string('temperature-unit');
+        const tempText = temperatureUnit === 'fahrenheit'
+            ? Math.round(cpuTemp * 9 / 5 + 32)
+            : cpuTemp;
+        const unitText = temperatureUnit === 'fahrenheit' ? '°F' : '°C';
+        this._cpuItem.tempLbl.set_text(hasReading ? `${tempText}${unitText}` : `—${unitText}`);
         if (mono)
             this._cpuItem.tempLbl.set_style_class_name('sysmon-metric-temp tone-mono');
-        else if (state.className !== 'color-temp-cool')
+        else if (state && state.className !== 'color-temp-cool')
             this._cpuItem.tempLbl.set_style_class_name(`sysmon-metric-temp ${state.className}`);
         else
             this._cpuItem.tempLbl.set_style_class_name('sysmon-metric-temp tone-cpu');
@@ -1279,6 +1672,12 @@ class Indicator extends PanelMenu.Button {
 
     _syncVisibility() {
         const compact = this._settings.get_boolean('compact-mode');
+        const monitorWidth = Main.layoutManager.primaryMonitor?.width ?? 1920;
+        const narrowPanel = compact || monitorWidth < 1366;
+        if (narrowPanel)
+            this._panelBox.add_style_class_name('sysmon-narrow');
+        else
+            this._panelBox.remove_style_class_name('sysmon-narrow');
         const showCpu = this._settings.get_boolean('show-cpu');
         const showGpu = this._settings.get_boolean('show-gpu');
         const showRam = this._settings.get_boolean('show-ram');
@@ -1327,13 +1726,18 @@ class Indicator extends PanelMenu.Button {
 
         this._cpuItem.item.visible = popupCpu;
         this._ramItem.item.visible = popupRam;
-        this._swapItem.item.visible = popupSwap;
+        this._storageRows.ram.row.visible = popupRam;
+        this._storageRows.swap.row.visible = popupSwap;
+        this._storageRows.disk.row.visible = popupDisk;
+        this._memoryPanel.visible = popupRam || popupSwap;
+        this._storagePanel.visible = popupDisk;
         this._diskItem.item.visible = popupDisk;
-        this._gpuItem.item.visible = popupGpu && hasGpu;
+        this._gpuBadge.visible = popupGpu && hasGpu;
         this._netItem.visible = popupNetwork;
         this._cpuChartItem.visible = popupCpu;
         for (const row of this._dashboardRows)
-            row.item.visible = row.children.some(child => child.visible);
+            row.visible = row.get_children().some(child => child.visible);
+        this._bottomRow.visible = this._memoryPanel.visible || this._storagePanel.visible;
 
         this._applyPanelStaticColor(this._upGroup, 'color-up');
         this._applyPanelStaticColor(this._downGroup, 'color-down');
@@ -1348,6 +1752,14 @@ class Indicator extends PanelMenu.Button {
     }
 
     destroy() {
+        if (this._interfaceSettings && this._interfaceChangedId)
+            this._interfaceSettings.disconnect(this._interfaceChangedId);
+        this._interfaceChangedId = 0;
+        this._interfaceSettings = null;
+        if (this._monitorChangedId) {
+            Main.layoutManager.disconnect(this._monitorChangedId);
+            this._monitorChangedId = 0;
+        }
         for (const id of this._settingsChangedIds)
             this._settings.disconnect(id);
         this._settingsChangedIds = [];
@@ -1355,14 +1767,16 @@ class Indicator extends PanelMenu.Button {
     }
 });
 
-function _formatSpeed(kb) {
-    if (kb >= 1024)
+function _formatSpeed(kb, settings) {
+    const units = settings?.get_string('network-units') ?? 'auto';
+    if (units === 'mbps' || (units === 'auto' && kb >= 1024))
         return `${(kb / 1024).toFixed(1)}${_('MB/s')}`;
     return `${kb}${_('KB/s')}`;
 }
 
-function _splitSpeed(kb) {
-    if (kb >= 1024)
+function _splitSpeed(kb, settings) {
+    const units = settings?.get_string('network-units') ?? 'auto';
+    if (units === 'mbps' || (units === 'auto' && kb >= 1024))
         return {val: (kb / 1024).toFixed(1), unit: _('MB/s')};
     return {val: kb.toString(), unit: _('KB/s')};
 }
@@ -1396,12 +1810,15 @@ export default class SysMonExtension extends Extension {
         this._timerId = null;
         this._gpuPct = 0;
         this._settings = null;
+        this._tickInProgress = false;
         this._refreshChangedId = 0;
         this._placementChangedIds = [];
         this._indicators = [];
+        this._active = false;
     }
 
     async enable() {
+        this._active = true;
         this._settings = this.getSettings();
         this._refreshChangedId = this._settings.connect('changed::refresh-interval', () => {
             this._restartTimer();
@@ -1412,6 +1829,8 @@ export default class SysMonExtension extends Extension {
         this._rebuildIndicators();
 
         await Promise.all([detectGpu(), discoverCpuTempSensor()]);
+        if (!this._active)
+            return;
         this._gpuPct = 0;
         this._startTimer();
         this._tick();
@@ -1465,14 +1884,19 @@ export default class SysMonExtension extends Extension {
     }
 
     _tick() {
+        if (!this._active || this._tickInProgress)
+            return;
+
+        this._tickInProgress = true;
         Promise.all([
             getCpuPercent(),
             getCpuTemperature(),
             getMemInfo(),
             getNetSpeed(),
             getDiskInfo(),
-        ]).then(([cpu, cpuTemp, mem, net, disk]) => {
-            const payload = {cpu, cpuTemp, mem, net, disk};
+            getSystemInfo(),
+        ]).then(([cpu, cpuTemp, mem, net, disk, system]) => {
+            const payload = {cpu, cpuTemp, mem, net, disk, system};
 
             if (_gpuType !== 'none') {
                 return getGpuPercent().then(gpu => {
@@ -1488,15 +1912,19 @@ export default class SysMonExtension extends Extension {
                 ...payload,
                 gpu: _gpuType !== 'none' ? this._gpuPct : null,
             });
-        }).catch(error => console.error(`SysMon update failed: ${error}`));
+        }).catch(error => console.debug(`SysMon update failed: ${error}`))
+            .finally(() => this._tickInProgress = false);
     }
 
     _updateIndicators(data) {
+        if (!this._active)
+            return;
         for (const indicator of this._indicators)
             indicator.update(data);
     }
 
     disable() {
+        this._active = false;
         stopIntelGpuSampling();
         if (this._timerId) {
             GLib.source_remove(this._timerId);
@@ -1519,6 +1947,7 @@ export default class SysMonExtension extends Extension {
         this._settings = null;
         _prevCpu = null;
         _prevNet = null;
+        _prevDiskIo = null;
         _cpuTempPath = null;
     }
 }

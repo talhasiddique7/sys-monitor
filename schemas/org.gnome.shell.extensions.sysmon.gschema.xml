@@ -3,7 +3,7 @@
   <schema id="org.gnome.shell.extensions.sysmon" 
           path="/org/gnome/shell/extensions/sysmon/"> 
     <key name="refresh-interval" type="i"> 
-      <default>2</default> 
+      <default>1</default>
       <summary>Refresh interval in seconds</summary> 
     </key> 
     <key name="monochrome-mode" type="b">
@@ -13,6 +13,39 @@
     <key name="compact-mode" type="b">
       <default>false</default>
       <summary>Use a compact panel and popup layout</summary>
+    </key>
+    <key name="popup-size" type="s">
+      <default>'large'</default>
+      <summary>Popup widget size</summary>
+    </key>
+    <!-- Keep this key for extension code already loaded in the current Shell session. -->
+    <key name="quick-actions-icon-only" type="b">
+      <default>false</default>
+      <summary>Legacy Quick Actions display setting</summary>
+    </key>
+    <key name="theme" type="s">
+      <default>'auto'</default>
+      <summary>Popup theme</summary>
+    </key>
+    <key name="blur" type="b">
+      <default>true</default>
+      <summary>Enable translucent glass blur styling</summary>
+    </key>
+    <key name="blur-strength" type="i">
+      <default>36</default>
+      <summary>Glass blur strength</summary>
+    </key>
+    <key name="accent-color" type="s">
+      <default>'#34d3a3'</default>
+      <summary>Accent color</summary>
+    </key>
+    <key name="network-units" type="s">
+      <default>'auto'</default>
+      <summary>Network speed units</summary>
+    </key>
+    <key name="temperature-unit" type="s">
+      <default>'celsius'</default>
+      <summary>Temperature unit</summary>
     </key>
     <key name="panel-position" type="s">
       <default>'right'</default>
@@ -75,7 +108,7 @@
       <summary>Show the GPU graph in the popup</summary>
     </key>
     <key name="popup-show-swap" type="b">
-      <default>true</default>
+      <default>false</default>
       <summary>Show the swap graph in the popup</summary>
     </key>
     <key name="popup-show-disk" type="b">

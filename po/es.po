@@ -107,6 +107,30 @@ msgstr "Modo monocromo"
 msgid "Compact Mode"
 msgstr "Modo compacto"
 
+#: prefs.js prefsLegacy.js
+msgid "Widget Size"
+msgstr "Tamaño del widget"
+
+#: prefs.js prefsLegacy.js
+msgid "Choose the width of the system monitor popup."
+msgstr "Elige el ancho del menú emergente del monitor del sistema."
+
+#: prefs.js prefsLegacy.js
+msgid "Small"
+msgstr "Pequeño"
+
+#: prefs.js prefsLegacy.js
+msgid "Medium"
+msgstr "Mediano"
+
+#: prefs.js prefsLegacy.js
+msgid "Large"
+msgstr "Grande"
+
+#: prefs.js prefsLegacy.js
+msgid "Show only icons for Settings and Quit in the popup."
+msgstr "Muestra solo los iconos de Ajustes y Salir en el menú emergente."
+
 #: prefs.js
 msgid "Remove panel separators and reduce popup spacing."
 msgstr "Quita los separadores del panel y reduce el espaciado del desplegable."

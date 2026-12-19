@@ -199,6 +199,7 @@ Open **Extensions → System Monitor → Settings** to customize:
 | Open preferences on right-click | Open the settings window from the panel indicator | Enabled |
 | Monochrome mode | Use one neutral color instead of status colors | Disabled |
 | Compact Mode | Remove panel separators and reduce popup spacing/card styling | Disabled |
+| Widget Size | Set the popup width to small, medium, or large | Large |
 | Show values | Show numbers next to panel indicators | Enabled |
 | Use text labels | Replace all panel metric icons with text labels | Disabled |
 | Panel: CPU | Display CPU usage in the panel | Enabled |

@@ -113,6 +113,21 @@ export default class SysMonPreferences extends ExtensionPreferences {
         });
         settings.bind('compact-mode', compactRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         appearanceGroup.add(compactRow);
+        addStringRow(appearanceGroup, settings, 'theme', _('Theme'),
+            _('Follow the desktop color scheme or force one appearance.'),
+            [['auto', _('Automatic')], ['dark', _('Dark')], ['light', _('Light')]]);
+        addStringRow(appearanceGroup, settings, 'network-units', _('Network Units'),
+            _('Choose how upload and download speeds are formatted.'),
+            [['auto', _('Automatic')], ['kbps', _('KB/s')], ['mbps', _('MB/s')]]);
+        addStringRow(appearanceGroup, settings, 'temperature-unit', _('Temperature Unit'),
+            _('Choose Celsius or Fahrenheit for CPU temperature.'),
+            [['celsius', _('Celsius')], ['fahrenheit', _('Fahrenheit')]]);
+        const panelLabelsRow = new Adw.SwitchRow({
+            title: _('Use text labels in the panel'),
+            subtitle: _('Replace metric icons with CPU, RAM, and network labels.'),
+        });
+        settings.bind('panel-text-labels', panelLabelsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        appearanceGroup.add(panelLabelsRow);
         globalPage.add(appearanceGroup);
         window.add(globalPage);
 

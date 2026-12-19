@@ -73,7 +73,28 @@ glib-compile-schemas "$HOME/.local/share/glib-2.0/schemas/"
 
 if gnome-extensions enable "$UUID" >/dev/null 2>&1; then
     sleep 2
-    STATE="$(gnome-extensions info "$UUID" | awk -F': ' '/State:/ {print $2}')"
+    if ! EXTENSION_INFO="$(gnome-extensions info "$UUID" 2>&1)"; then
+        echo "ERROR: could not read the GNOME Shell extension state after enabling ${UUID}." >&2
+        printf '%s\n' "$EXTENSION_INFO" >&2
+        exit 1
+    fi
+    STATE="$(awk -F': ' '/^[[:space:]]*State:/ {print $2; exit}' <<< "$EXTENSION_INFO")"
+    if [[ -z "$STATE" ]]; then
+        echo "ERROR: GNOME Shell did not report a state for ${UUID}." >&2
+        printf '%s\n' "$EXTENSION_INFO" >&2
+        exit 1
+    fi
+    if [[ "$STATE" == "ERROR" ]]; then
+        echo "ERROR: GNOME Shell reports ${UUID} in ERROR state; the current session may still have a cached failed load." >&2
+        echo "Restart GNOME Shell (log out and back in on Wayland), then check: gnome-extensions info ${UUID}" >&2
+        exit 1
+    fi
+    if [[ "$STATE" != "ACTIVE" ]]; then
+        echo "ERROR: ${VARIANT} was installed, but GNOME Shell reports state '${STATE:-unknown}'." >&2
+        echo "The current Shell session may still have the previously loaded extension code." >&2
+        echo "Start a fresh GNOME session, then check: gnome-extensions info ${UUID}" >&2
+        exit 1
+    fi
 else
     if gnome-extensions info "$UUID" >/dev/null 2>&1; then
         echo "ERROR: ${VARIANT} was installed, but the extension could not be enabled." >&2

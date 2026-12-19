@@ -5,11 +5,15 @@ UUID := $(shell jq -r '.uuid' metadata.json)
 VERSION := $(shell jq -r '.version' metadata.json)
 PACK_OUT := $(UUID).shell-extension.zip
 
-.PHONY: check pack pack-zip pack-dual production install
+.PHONY: check ui-check pack pack-zip pack-dual production install
 
 # Run all project checks
 check:
 	./scripts/check-all.sh
+
+# Static validation for the Aurora glass UI requirements
+ui-check:
+	./scripts/check-ui.sh
 
 # Build both variants and install the matching variant
 pack:

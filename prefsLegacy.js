@@ -119,6 +119,8 @@ class Preferences {
             _('Use one neutral color instead of status colors.'));
         this._addSwitch(frame, 'compact-mode', _('Compact Mode'),
             _('Remove panel separators and reduce popup spacing.'));
+        this._addSwitch(frame, 'panel-text-labels', _('Use text labels in the panel'),
+            _('Replace metric icons with CPU, RAM, and network labels.'));
         return frame;
     }
 

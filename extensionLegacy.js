@@ -122,6 +122,38 @@ async function getNetSpeed(iface = null) {
     return { upKB: Math.max(0, upKB), downKB: Math.max(0, downKB) };
 }
 
+async function getSystemInfo() {
+    const osRaw = await readFileAsync('/etc/os-release');
+    const uptimeRaw = await readFileAsync('/proc/uptime');
+    const kernelRaw = await readFileAsync('/proc/sys/kernel/osrelease');
+
+    let osName = 'Linux';
+    if (osRaw) {
+        const pretty = osRaw.match(/^PRETTY_NAME=(.*)$/m);
+        if (pretty)
+            osName = pretty[1].replace(/^["']|["']$/g, '');
+    }
+
+    let uptime = '—';
+    if (uptimeRaw) {
+        const seconds = Math.floor(parseFloat(uptimeRaw.split(/\s+/)[0]) || 0);
+        const days = Math.floor(seconds / 86400);
+        const hours = Math.floor((seconds % 86400) / 3600);
+        const minutes = Math.floor((seconds % 3600) / 60);
+        uptime = days > 0
+            ? `${days} d ${hours} h`
+            : hours > 0
+                ? `${hours} h ${minutes} m`
+                : `${minutes} m`;
+    }
+
+    return {
+        osName,
+        kernel: kernelRaw ? kernelRaw.trim() : '—',
+        uptime,
+    };
+}
+
 // GPU: tries NVIDIA, AMD sysfs, then Intel's intel_gpu_top
 let _gpuType = null;
 let _gpuPath = null;
@@ -446,7 +478,7 @@ const METRIC_THEMES = {
     ram: { color: '#a78bfa', icon: 'ram', tone: 'ram' },
     swap: { color: '#facc15', icon: 'swap', tone: 'swap' },
     gpu: { color: '#c084fc', icon: 'gpu', tone: 'gpu' },
-    disk: { color: '#2dd4bf', icon: 'disk', tone: 'disk' },
+    disk: { color: '#facc15', icon: 'disk', tone: 'disk' },
 };
 
 const THEME_ICON_FALLBACK = {
@@ -587,7 +619,7 @@ function makeCpuTimeline(color, height = 170) {
         const cr = area.get_context();
         const width = area.get_width();
         const chartHeight = canvas._chartHeight;
-        const left = 38;
+        const left = 8;
         const right = 8;
         const top = 8;
         const bottom = 8;
@@ -605,10 +637,9 @@ function makeCpuTimeline(color, height = 170) {
 
         const history = canvas._history;
         if (history.length > 1 && plotWidth > 0 && plotHeight > 0) {
-            const offset = canvas._maxPoints - history.length;
-            const step = plotWidth / (canvas._maxPoints - 1);
+            const step = plotWidth / (history.length - 1);
             const [r, g, b] = rgbaFromHex(canvas._color);
-            const xAt = index => left + (offset + index) * step;
+            const xAt = index => left + index * step;
             const yAt = index => top + plotHeight * (1 - history[index] / 100);
 
             cr.moveTo(xAt(0), chartHeight - bottom);
@@ -624,8 +655,11 @@ function makeCpuTimeline(color, height = 170) {
             for (let i = 1; i < history.length; i++)
                 cr.lineTo(xAt(i), yAt(i));
             cr.setSourceRGBA(r, g, b, 0.95);
-            cr.setLineWidth(2);
+            cr.setLineWidth(2.4);
             cr.stroke();
+            cr.arc(xAt(history.length - 1), yAt(history.length - 1), 3, 0, Math.PI * 2);
+            cr.setSourceRGBA(r, g, b, 1);
+            cr.fill();
         }
         cr.$dispose();
     });
@@ -693,6 +727,7 @@ function makeCpuTimeline(color, height = 170) {
             style_class: 'sysmon-panel-box',
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this.add_style_class_name('sysmon-panel-indicator');
 
         this._cpuGroup = this._makePanelMetric('cpu', '0%', 'color-normal', 34);
         this._gpuGroup = this._makePanelMetric('gpu', '0%', 'color-normal', 34);
@@ -739,9 +774,13 @@ function makeCpuTimeline(color, height = 170) {
 
          this._buildPopup();
         this.menu.actor.add_style_class_name('sysmon-popup-menu');
-         this.menu.actor.set_width(1040);
+         this._syncPopupLayout();
         this._syncCompactMode();
         this._syncVisibility();
+    }
+
+    _syncPopupLayout() {
+        this.menu.actor.set_width(480);
     }
 
     _syncCompactMode() {
@@ -752,7 +791,7 @@ function makeCpuTimeline(color, height = 170) {
             else
                 actor.remove_style_class_name('sysmon-compact');
         }
-        this.menu.actor.set_width(compact ? 880 : 1040);
+        this._syncPopupLayout();
 
         for (const card of [this._upCard, this._downCard]) {
             const height = compact ? 24 : 36;
@@ -769,7 +808,7 @@ function makeCpuTimeline(color, height = 170) {
             card.sparkline.set_size(width, height);
             card.sparkline.queue_repaint();
         }
-        this._cpuChart._chartHeight = compact ? 130 : 170;
+        this._cpuChart._chartHeight = compact ? 110 : 150;
         this._cpuChart.set_height(this._cpuChart._chartHeight);
         this._cpuChart.queue_repaint();
     }
@@ -777,6 +816,9 @@ function makeCpuTimeline(color, height = 170) {
     _buildPopup() {
          const titleItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
          const header = new St.BoxLayout({ style_class: 'sysmon-popup-header', x_expand: true });
+         const headerIcon = makeDropdownIcon(this._ext);
+         headerIcon.set_style_class_name('sysmon-header-logo');
+         header.add_child(headerIcon);
         const heading = new St.BoxLayout({ vertical: true, style_class: 'sysmon-popup-heading', x_expand: true });
         heading.add_child(new St.Label({ text: _('System Monitor'), style_class: 'sysmon-popup-title' }));
         heading.add_child(new St.Label({ text: _('Live resource usage'), style_class: 'sysmon-popup-subtitle' }));
@@ -813,6 +855,7 @@ function makeCpuTimeline(color, height = 170) {
          this._diskItem = this._makeMetricCard('disk', _('Disk'), _('Filesystem usage'));
 
          const netItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
+         netItem.actor.x_expand = true;
          const netGrid = new St.BoxLayout({ style_class: 'sysmon-net-grid', x_expand: true });
 
          this._upCard = this._makeNetCard(_('Upload'), 'upload', '#34d399', 'up');
@@ -842,36 +885,151 @@ function makeCpuTimeline(color, height = 170) {
              this._dashboardRows.push({ item, children });
          };
          this._dashboardRows = [];
-         addDashboardRow([this._cpuItem.item, this._ramItem.item]);
-         addDashboardRow([this._gpuItem.item, this._diskItem.item]);
-         addDashboardRow([this._swapItem.item, this._netItem]);
+         addDashboardRow([this._cpuItem.item, this._ramItem.item, this._diskItem.item, this._netItem]);
 
-         const chartItem = new PopupMenu.PopupBaseMenuItem({
-             reactive: false,
-             style_class: 'sysmon-popup-item',
+         const middleItem = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            style_class: 'sysmon-popup-item',
+         });
+         const middleRow = new St.BoxLayout({
+            vertical: false,
+            x_expand: true,
+            style_class: 'sysmon-middle-row',
          });
          const chartPanel = new St.BoxLayout({
-             vertical: true,
-             x_expand: true,
-             style_class: 'sysmon-dashboard-chart-panel',
+            vertical: true,
+            x_expand: true,
+            style_class: 'sysmon-dashboard-chart-panel',
          });
          const chartHeading = new St.BoxLayout({
-             vertical: false,
-             style_class: 'sysmon-dashboard-chart-heading',
+            vertical: false,
+            style_class: 'sysmon-dashboard-chart-heading',
          });
          const chartIcon = makeDropdownIcon(this._ext);
          chartIcon.set_style_class_name('sysmon-dashboard-chart-icon');
          chartHeading.add_child(chartIcon);
-         chartHeading.add_child(new St.Label({
-             text: _('CPU Usage'),
-             style_class: 'sysmon-dashboard-chart-title',
-         }));
+         chartHeading.add_child(new St.Label({ text: _('CPU Usage'), style_class: 'sysmon-dashboard-chart-title' }));
+         this._cpuChartValue = new St.Label({
+            text: '0%',
+            style_class: 'sysmon-chart-current-value',
+         });
+         chartHeading.add_child(this._cpuChartValue);
+         const timeRange = new St.BoxLayout({
+            vertical: false,
+            x_expand: true,
+            x_align: Clutter.ActorAlign.END,
+            style_class: 'sysmon-chart-ranges',
+         });
+         for (const range of ['1m', '5m', '15m', '1h'])
+            timeRange.add_child(new St.Label({
+                text: range,
+                style_class: `sysmon-chart-range${range === '1m' ? ' active' : ''}`,
+            }));
+         chartHeading.add_child(timeRange);
          chartPanel.add_child(chartHeading);
          this._cpuChart = makeCpuTimeline('#34d399');
-         chartPanel.add_child(this._cpuChart);
-         chartItem.add_child(chartPanel);
-         this.menu.addMenuItem(chartItem);
-         this._cpuChartItem = chartItem;
+         const chartContent = new St.BoxLayout({
+            vertical: false,
+            x_expand: true,
+            y_expand: true,
+            style_class: 'sysmon-chart-content',
+         });
+         const axis = new St.BoxLayout({
+            vertical: true,
+            y_expand: true,
+            style_class: 'sysmon-chart-axis',
+         });
+         for (const [index, label] of ['100%', '50%', '0%'].entries())
+            axis.add_child(new St.Label({
+                text: label,
+                x_align: Clutter.ActorAlign.END,
+                y_align: index === 0
+                    ? Clutter.ActorAlign.START
+                    : index === 1
+                        ? Clutter.ActorAlign.CENTER
+                        : Clutter.ActorAlign.END,
+                y_expand: true,
+                style_class: 'sysmon-chart-axis-label',
+            }));
+         chartContent.add_child(axis);
+         chartContent.add_child(this._cpuChart);
+         chartPanel.add_child(chartContent);
+
+         const systemPanel = new St.BoxLayout({
+            vertical: true,
+            x_expand: true,
+            style_class: 'sysmon-system-panel',
+         });
+         systemPanel.add_child(new St.Label({ text: _('System'), style_class: 'sysmon-bottom-title' }));
+         this._systemRows = {};
+         for (const [key, iconName, label] of [
+            ['os', 'computer-symbolic', _('OS')],
+            ['kernel', 'preferences-system-symbolic', _('Kernel')],
+            ['uptime', 'appointment-soon-symbolic', _('Uptime')],
+            ['gpu', 'video-display-symbolic', _('GPU')],
+         ]) {
+            const row = new St.BoxLayout({ vertical: false, style_class: 'sysmon-system-row' });
+            row.add_child(new St.Icon({ icon_name: iconName, style_class: 'sysmon-system-icon' }));
+            row.add_child(new St.Label({ text: label, style_class: 'sysmon-system-label' }));
+            const value = new St.Label({
+                text: '—',
+                style_class: 'sysmon-system-value',
+                x_expand: true,
+                x_align: Clutter.ActorAlign.END,
+            });
+            row.add_child(value);
+            systemPanel.add_child(row);
+            this._systemRows[key] = value;
+         }
+         middleRow.add_child(chartPanel);
+         middleRow.add_child(systemPanel);
+         middleItem.add_child(middleRow);
+         this.menu.addMenuItem(middleItem);
+         this._cpuChartItem = middleItem;
+
+         const bottomItem = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            style_class: 'sysmon-popup-item',
+         });
+         bottomItem.actor.x_expand = true;
+         const bottomRow = new St.BoxLayout({
+            vertical: false,
+            x_expand: true,
+            style_class: 'sysmon-bottom-row',
+         });
+         const storagePanel = new St.BoxLayout({
+            vertical: true,
+            x_expand: true,
+            style_class: 'sysmon-storage-panel',
+         });
+         const storageTitle = new St.BoxLayout({ vertical: false, style_class: 'sysmon-panel-title-row' });
+         storageTitle.add_child(new St.Icon({ icon_name: 'drive-harddisk-symbolic', style_class: 'sysmon-panel-title-icon' }));
+         storageTitle.add_child(new St.Label({ text: _('Memory & Storage'), style_class: 'sysmon-bottom-title' }));
+         storagePanel.add_child(storageTitle);
+         this._storageRows = {};
+         for (const [key, label, tone] of [
+            ['ram', _('RAM'), 'ram'],
+            ['swap', _('Swap'), 'swap'],
+            ['disk', _('Disk'), 'disk'],
+         ]) {
+            const row = new St.BoxLayout({ vertical: false, style_class: 'sysmon-storage-row' });
+            row.add_child(new St.Label({ text: label, style_class: 'sysmon-storage-name' }));
+            const track = new St.BoxLayout({ x_expand: true, style_class: 'sysmon-storage-track' });
+            const fill = new St.Widget({ style_class: `sysmon-storage-fill sysmon-storage-${tone}` });
+            track.add_child(fill);
+            const value = new St.Label({ text: '0%', style_class: 'sysmon-storage-value' });
+            row.add_child(track);
+            row.add_child(value);
+            storagePanel.add_child(row);
+            this._storageRows[key] = { fill, value, track, pct: 0 };
+            track.connect('notify::width', () => {
+                fill.set_width(Math.round(track.get_width() * this._storageRows[key].pct / 100));
+            });
+         }
+
+         bottomRow.add_child(storagePanel);
+         bottomItem.add_child(bottomRow);
+         this.menu.addMenuItem(bottomItem);
      }
 
      _addPopupSection(title) {
@@ -889,6 +1047,7 @@ function makeCpuTimeline(color, height = 170) {
      _makeMetricCard(metricId, title, detail, withTemp = false) {
          const theme = METRIC_THEMES[metricId];
          const item = new PopupMenu.PopupBaseMenuItem({ reactive: false, style_class: 'sysmon-popup-item' });
+         item.actor.x_expand = true;
          const card = new St.BoxLayout({ vertical: false, x_expand: true, style_class: 'sysmon-metric-card' });
 
          const iconWrap = makeIconBadge(this._ext, theme.icon, theme.tone, 'metric');
@@ -932,8 +1091,8 @@ function makeCpuTimeline(color, height = 170) {
             ram: _('RAM'),
             swap: _('Swap'),
             disk: _('Disk'),
-            upload: _('Upload'),
-            download: _('Download'),
+            upload: _('UP'),
+            download: _('DOWN'),
         }[iconName];
         const label = new St.Label({
             text: labelText,
@@ -983,8 +1142,9 @@ function makeCpuTimeline(color, height = 170) {
 
      update(data) {
          this._lastData = data;
-         const { cpu, cpuTemp, gpu, mem, net, disk } = data;
+         const { cpu, cpuTemp, gpu, mem, net, disk, system } = data;
          pushChartHistory(this._cpuChart, cpu);
+         this._cpuChartValue.set_text(`${Math.round(cpu)}%`);
          this._cpuChart._color = this._settings.get_boolean('monochrome-mode')
              ? getMonochromeColor()
              : '#34d399';
@@ -1050,6 +1210,26 @@ function makeCpuTimeline(color, height = 170) {
              this._refreshNetCard(this._upCard, net.upKB);
              this._refreshNetCard(this._downCard, net.downKB);
          }
+
+          if (system) {
+              this._systemRows.os.set_text(system.osName);
+              this._systemRows.kernel.set_text(system.kernel);
+              this._systemRows.uptime.set_text(system.uptime);
+          }
+          this._systemRows.gpu.set_text(gpu === null ? _('Not available') :
+              `${gpu}%${_gpuType && _gpuType !== 'none' ? ` · ${_formatGpuType()}` : ''}`);
+
+          const storageValues = {
+              ram: mem.ramPct,
+              swap: mem.swapPct,
+              disk: disk ? disk.diskPct : 0,
+          };
+          for (const [key, pct] of Object.entries(storageValues)) {
+              const row = this._storageRows[key];
+              row.value.set_text(`${pct}%`);
+              row.pct = Math.max(0, Math.min(100, pct));
+              row.fill.set_width(Math.round(row.track.get_width() * row.pct / 100));
+          }
 
          this._syncVisibility();
      }
@@ -1296,9 +1476,10 @@ class SysMonExtension {
              getCpuTemperature(),
              getMemInfo(),
              getNetSpeed(),
-             getDiskInfo()
-         ]).then(([cpu, cpuTemp, mem, net, disk]) => {
-             const payload = { cpu, cpuTemp, mem, net, disk };
+             getDiskInfo(),
+             getSystemInfo()
+         ]).then(([cpu, cpuTemp, mem, net, disk, system]) => {
+             const payload = { cpu, cpuTemp, mem, net, disk, system };
              if (_gpuType !== 'none') {
                  return getGpuPercent().then(gpu => {
                      this._gpuPct = gpu;

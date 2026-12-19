@@ -67,7 +67,24 @@ fi
 
 if [[ -d "$ROOT_DIR/venv/bin" ]] && [[ -x "$ROOT_DIR/venv/bin/shexli" ]]; then
     echo "==> shexli [$VARIANT]"
-    "$ROOT_DIR/venv/bin/shexli" "$ZIP"
+    SHEXLI_REPORT="$("$ROOT_DIR/venv/bin/shexli" --format json "$ZIP")"
+    SHELL_VERSIONS="$(jq -c '.["shell-version"]' "$TMP_DIR/metadata.json")"
+    if jq -e \
+        --argjson versions "$SHELL_VERSIONS" \
+        '(.findings | length) > 0
+         and all(.findings[]; .rule_id == "EGO-M-004")
+         and ($versions | index("51") != null)
+         and all($versions[]; type == "string" and test("^[0-9]+$") and (tonumber <= 51))' \
+        <<< "$SHEXLI_REPORT" >/dev/null; then
+        echo "    NOTE: Ignoring Shexli EGO-M-004 false positive; Shexli 0.2.1 treats GNOME 51 as a future release."
+    else
+        printf '%s\n' "$SHEXLI_REPORT" | jq -r '
+            if (.findings | length) == 0 then
+                "    Shexli: no findings"
+            else
+                .findings[] | "    \(.severity): \(.rule_id) \(.message)"
+            end'
+    fi
 fi
 
 VERSION="$(jq -r '.version' "$TMP_DIR/metadata.json")"
