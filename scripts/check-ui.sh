@@ -79,8 +79,18 @@ require_pattern "$ROOT_DIR/stylesheet.css" 'rgba\(24,26,48,0\.72\)' "Unified dar
 require_pattern "$ROOT_DIR/stylesheet.css" 'rgba\(255,255,255,0\.055\)' "Subtle card surface token exists"
 require_pattern "$ROOT_DIR/stylesheet.css" 'font-variant-numeric: tabular-nums' "Live values use tabular numbers"
 require_pattern "$ROOT_DIR/stylesheet.css" 'sysmon-pill' "Pill Style panel appearance is defined"
+require_pattern "$ROOT_DIR/stylesheet.css" 'sysmon-panel-box\.sysmon-pill \{ background-color: transparent' "Pill Style panel surface stays transparent"
+if sed -n '/\.sysmon-panel-box\.sysmon-pill \.sysmon-panel-value {/,/^}/p' "$ROOT_DIR/stylesheet.css" | grep -Eq 'color[[:space:]]*:'; then
+    fail "Pill Style preserves the regular panel value text color"
+else
+    pass "Pill Style preserves the regular panel value text color"
+fi
 require_pattern "$ROOT_DIR/extension.js" 'pill-style' "Modern extension reads the Pill Style setting"
 require_pattern "$ROOT_DIR/extensionLegacy.js" 'pill-style' "Legacy extension reads the Pill Style setting"
+require_pattern "$ROOT_DIR/extension.js" 'makePanelGauge' "Modern panel shows percentage progress rings"
+require_pattern "$ROOT_DIR/extension.js" 'start \+ Math\.PI \* 2 \* pct / 100' "Modern progress ring follows the live percentage"
+require_pattern "$ROOT_DIR/extensionLegacy.js" 'makePanelGauge' "Legacy panel shows percentage progress rings"
+require_pattern "$ROOT_DIR/extensionLegacy.js" 'start \+ Math\.PI \* 2 \* pct / 100' "Legacy progress ring follows the live percentage"
 require_pattern "$ROOT_DIR/prefs.js" 'Pill Style' "Modern preferences expose Pill Style"
 require_pattern "$ROOT_DIR/prefsLegacy.js" 'Pill Style' "Legacy preferences expose Pill Style"
 require_pattern "$ROOT_DIR/stylesheet.css" ':focus' "Time range controls have visible focus styling"
