@@ -964,7 +964,7 @@ function makeCpuTimeline(color, height = 170) {
             child: new St.Icon({ icon_name: 'preferences-system-symbolic', style_class: 'sysmon-header-icon' }),
              y_align: Clutter.ActorAlign.CENTER,
          });
-         prefsBtn.connect('clicked', () => this._ext.openPreferences?.());
+         prefsBtn.connect('clicked', () => this._ext.openPreferences());
          header.add_child(prefsBtn);
          titleItem.add_child(header);
          this.menu.addMenuItem(titleItem);
@@ -1586,9 +1586,11 @@ class SysMonExtension {
         this._refreshChangedId = 0;
         this._placementChangedIds = [];
         this._indicators = [];
+        this._active = false;
     }
 
     async enable() {
+        this._active = true;
         this._settings = this.getSettings();
         this._refreshChangedId = this._settings.connect('changed::refresh-interval', () => {
             this._restartTimer();
@@ -1599,6 +1601,8 @@ class SysMonExtension {
         this._rebuildIndicators();
 
         await Promise.all([detectGpu(), discoverCpuTempSensor()]);
+        if (!this._active)
+            return;
         this._gpuPct = 0;
         this._startTimer();
         this._tick();
@@ -1652,6 +1656,8 @@ class SysMonExtension {
      }
 
      _tick() {
+         if (!this._active)
+             return;
          Promise.all([
              getCpuPercent(),
              getCpuTemperature(),
@@ -1681,6 +1687,7 @@ class SysMonExtension {
      }
 
      disable() {
+         this._active = false;
          stopIntelGpuSampling();
          if (this._timerId) {
              GLib.source_remove(this._timerId);
@@ -1702,7 +1709,13 @@ class SysMonExtension {
          this._settings = null;
          _prevCpu = null;
          _prevNet = null;
+         _prevDiskIo = null;
+         _diskError = null;
          _cpuTempPath = null;
+         _gpuType = null;
+         _gpuPath = null;
+         _gpuError = null;
+         this._gpuPct = 0;
      }
 
      get path() {

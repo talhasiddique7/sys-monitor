@@ -106,7 +106,7 @@ require_pattern "$ROOT_DIR/extensionLegacy.js" 'group\.label\.visible = textLabe
 require_pattern "$ROOT_DIR/extension.js" 'const showSeparators = !compact && showPanelContent' "Modern compact mode hides panel separators"
 require_pattern "$ROOT_DIR/extensionLegacy.js" 'const showSeparators = !compact && showPanelContent' "Legacy compact mode hides panel separators"
 require_pattern "$ROOT_DIR/extension.js" "accessible_name: _\\('Open Settings'\\)" "Popup settings button has an accessible name"
-require_pattern "$ROOT_DIR/extension.js" "this\._ext\.openPreferences\?\." "Popup settings button opens preferences"
+require_pattern "$ROOT_DIR/extension.js" "this\._ext\.openPreferences\(\)" "Popup settings button opens preferences"
 require_pattern "$ROOT_DIR/stylesheet.css" 'sysmon-header-action:hover' "Popup settings button has hover styling"
 require_pattern "$ROOT_DIR/stylesheet.css" ':focus' "Time range controls have visible focus styling"
 require_pattern "$ROOT_DIR/stylesheet.css" ':hover' "Cards and controls have hover styling"

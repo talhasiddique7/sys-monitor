@@ -532,7 +532,9 @@ const MONOCHROME_LIGHT_COLOR = '#3d3846';
 
 // Main.getStyleVariant() is GNOME 46+; 45 has no light shell style
 function getMonochromeColor() {
-    return Main.getStyleVariant?.() === 'light' ? MONOCHROME_LIGHT_COLOR : MONOCHROME_STATE.color;
+    if (SHELL_MAJOR >= 46 && Main.getStyleVariant() === 'light')
+        return MONOCHROME_LIGHT_COLOR;
+    return MONOCHROME_STATE.color;
 }
 
 function getThresholdState(pct) {
@@ -737,7 +739,7 @@ function pushChartHistory(canvas, value) {
     canvas._history.push(Math.max(0, value ?? 0));
     while (canvas._history.length > canvas._maxPoints)
         canvas._history.shift();
-    canvas.queue_repaint?.();
+    canvas.queue_repaint();
 }
 
 function makeRingGauge(color, size = 72) {
@@ -993,7 +995,7 @@ class Indicator extends PanelMenu.Button {
         this.connect('button-press-event', (_actor, event) => {
             if (event.get_button() === 3 &&
                 this._settings.get_boolean('open-preferences-on-right-click')) {
-                this._ext.openPreferences?.();
+                this._ext.openPreferences();
                 return Clutter.EVENT_STOP;
             }
             return Clutter.EVENT_PROPAGATE;
@@ -1256,7 +1258,7 @@ class Indicator extends PanelMenu.Button {
                 icon_size: 14,
             }),
         });
-        settingsButton.connect('clicked', () => this._ext.openPreferences?.());
+        settingsButton.connect('clicked', () => this._ext.openPreferences());
         header.add_child(settingsButton);
         this._dashboard.add_child(header);
 
@@ -1723,7 +1725,7 @@ class Indicator extends PanelMenu.Button {
                 uptime: system.uptime,
                 hostname: system.hostname,
             })) {
-                this._systemRows[key].set_tooltip_text?.(value);
+                this._systemRows[key].set_tooltip_text(value);
             }
         }
         const storageValues = {
@@ -2140,6 +2142,12 @@ export default class SysMonExtension extends Extension {
         _prevCpu = null;
         _prevNet = null;
         _prevDiskIo = null;
+        _diskError = null;
         _cpuTempPath = null;
+        _gpuType = null;
+        _gpuPath = null;
+        _gpuError = null;
+        this._gpuPct = 0;
+        this._tickInProgress = false;
     }
 }
