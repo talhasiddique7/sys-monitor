@@ -1651,7 +1651,7 @@ class Indicator extends PanelMenu.Button {
             box.add_child(value);
         }
 
-        return {box, icon, gauge, label, value, progress};
+        return {box, icon, gauge, label, value, progress, metricKey: iconName};
     }
 
     update(data) {
@@ -1893,7 +1893,8 @@ class Indicator extends PanelMenu.Button {
                 group.gauge.visible = !textLabels;
             else
                 group.icon.visible = !textLabels;
-            group.label.visible = textLabels || (pillStyle && !compact);
+            group.label.visible = textLabels || (pillStyle && !compact) ||
+                (!compact && ['ram', 'swap'].includes(group.metricKey));
         }
 
         this._cpuGroup.value.visible = showValues;
