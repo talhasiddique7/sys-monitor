@@ -108,8 +108,11 @@ require_pattern "$ROOT_DIR/extensionLegacy.js" 'Number\.parseFloat\(engine && \(
 require_pattern "$ROOT_DIR/stylesheet.css" '\.sysmon-panel-metric-heading \{ spacing: 4px; \}' "Panel metric headings have consistent spacing"
 require_pattern "$ROOT_DIR/extension.js" 'metricKey: iconName' "Modern panel metrics retain their metric key"
 require_pattern "$ROOT_DIR/extensionLegacy.js" 'metricKey: iconName' "Legacy panel metrics retain their metric key"
-require_pattern "$ROOT_DIR/extension.js" "\['ram', 'swap'\]\.includes\(group\.metricKey\)" "Modern panel keeps RAM and Swap labels visible"
-require_pattern "$ROOT_DIR/extensionLegacy.js" "\['ram', 'swap'\]\.includes\(group\.metricKey\)" "Legacy panel keeps RAM and Swap labels visible"
+if grep -Eq "\['ram', 'swap'\]\.includes\(group\.metricKey\)" "$ROOT_DIR/extension.js" "$ROOT_DIR/extensionLegacy.js"; then
+    fail "Normal panel mode does not force RAM or Swap text labels"
+else
+    pass "Normal panel mode does not force RAM or Swap text labels"
+fi
 require_pattern "$ROOT_DIR/extension.js" 'group\.label\.visible = textLabels \|\| \(pillStyle && !compact\)' "Modern compact pill hides metric labels"
 require_pattern "$ROOT_DIR/extensionLegacy.js" 'group\.label\.visible = textLabels \|\| \(pillStyle && !compact\)' "Legacy compact pill hides metric labels"
 require_pattern "$ROOT_DIR/extension.js" 'const showSeparators = !compact && showPanelContent' "Modern compact mode hides panel separators"
@@ -131,7 +134,7 @@ require_pattern "$ROOT_DIR/extension.js" 'width / Math\.max\(1, history\.length\
 require_pattern "$ROOT_DIR/extension.js" 'makeRingGauge|_ringSize' "Disk uses a ring gauge"
 require_pattern "$ROOT_DIR/extension.js" 'pct > 90|pct >= 70' "Disk ring thresholds change color"
 require_pattern "$ROOT_DIR/extension.js" 'Pango\.EllipsizeMode\.END' "System values ellipsize safely"
-require_pattern "$ROOT_DIR/extension.js" 'set_tooltip_text' "Full system values remain available by tooltip"
+require_pattern "$ROOT_DIR/extension.js" 'accessible_name = value' "Full system values remain available accessibly"
 require_pattern "$ROOT_DIR/extension.js" 'network-units' "Network unit preference remains connected"
 require_pattern "$ROOT_DIR/extension.js" 'GLib\.timeout_add_seconds' "Refresh timer is registered"
 require_pattern "$ROOT_DIR/extension.js" 'GLib\.source_remove\(this\._timerId\)' "Refresh timer is removed on disable"

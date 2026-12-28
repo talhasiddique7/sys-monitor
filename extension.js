@@ -1725,7 +1725,10 @@ class Indicator extends PanelMenu.Button {
                 uptime: system.uptime,
                 hostname: system.hostname,
             })) {
-                this._systemRows[key].set_tooltip_text(value);
+                // St.Label does not expose set_tooltip_text() on GNOME Shell
+                // 51. Keep the complete value available to assistive
+                // technology while the visible label remains ellipsized.
+                this._systemRows[key].accessible_name = value;
             }
         }
         const storageValues = {
@@ -1893,8 +1896,7 @@ class Indicator extends PanelMenu.Button {
                 group.gauge.visible = !textLabels;
             else
                 group.icon.visible = !textLabels;
-            group.label.visible = textLabels || (pillStyle && !compact) ||
-                (!compact && ['ram', 'swap'].includes(group.metricKey));
+            group.label.visible = textLabels || (pillStyle && !compact);
         }
 
         this._cpuGroup.value.visible = showValues;

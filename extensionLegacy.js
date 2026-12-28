@@ -1494,8 +1494,7 @@ function makeCpuTimeline(color, height = 170) {
                  group.gauge.visible = !textLabels;
              else
                  group.icon.visible = !textLabels;
-             group.label.visible = textLabels || (pillStyle && !compact) ||
-                 (!compact && ['ram', 'swap'].includes(group.metricKey));
+             group.label.visible = textLabels || (pillStyle && !compact);
          }
 
          this._cpuGroup.value.visible = showValues;
