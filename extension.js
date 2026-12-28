@@ -338,7 +338,7 @@ function parseIntelGpuSample(output) {
             try {
                 const sample = JSON.parse(output.slice(sampleStart, i + 1));
                 const engineValues = Object.values(sample.engines ?? {})
-                    .map(engine => Number.parseFloat(engine.busy))
+                    .map(engine => Number.parseFloat(engine?.busy ?? engine))
                     .filter(Number.isFinite);
                 if (engineValues.length > 0)
                     utilization = Math.max(...engineValues);
@@ -356,12 +356,12 @@ async function getIntelGpuPercent() {
     try {
         stopIntelGpuSampling();
         const proc = Gio.Subprocess.new(
-            ['intel_gpu_top', '-J', '-s', '200', '-o', '-'],
+            ['intel_gpu_top', '-J', '-s', '200', '-n', '2', '-o', '-'],
             Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE
         );
         _gpuProcess = proc;
         let timeoutId;
-        timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 750, () => {
+        timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 2000, () => {
             if (_gpuTimeoutId === timeoutId)
                 _gpuTimeoutId = 0;
             if (_gpuProcess === proc)

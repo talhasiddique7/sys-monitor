@@ -16,6 +16,8 @@
     min-height: 20px;
 }
 
+.sysmon-panel-metric-heading { spacing: 4px; }
+
 .sysmon-panel-box.sysmon-compact {
     padding: 0;
     spacing: 8px;
@@ -33,6 +35,8 @@
 .sysmon-panel-box.sysmon-narrow .sysmon-panel-metric {
     spacing: 2px;
 }
+
+.sysmon-panel-box.sysmon-narrow .sysmon-panel-metric-heading { spacing: 2px; }
 
 .sysmon-panel-box.sysmon-narrow .sysmon-panel-label,
 .sysmon-panel-box.sysmon-narrow .sysmon-panel-value,
